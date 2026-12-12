@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AetherOS</title>
+<meta name="description" content="AetherOS: Reboot-Free Python and C with Per-Run Limits on Live Microcontroller Nodes. COMSNETS 2027 demo.">
+<style>
+:root {
+  --bg: #ffffff;
+  --fg: #1d2127;
+  --muted: #5b6470;
+  --line: #e3e6ea;
+  --soft: #f5f7f9;
+  --accent: #1f5fae;
+  --accent-fg: #ffffff;
+  --code-bg: #f3f5f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b;
+    --fg: #e6e8eb;
+    --muted: #9aa3ad;
+    --line: #2a2f36;
+    --soft: #1b1f24;
+    --accent: #6ea8ef;
+    --accent-fg: #0e1114;
+    --code-bg: #1b1f24;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 860px; margin: 0 auto; padding: 48px 16px 64px; }
+header { text-align: center; margin-bottom: 40px; }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+.subtitle { font-size: 1.25rem; color: var(--muted); margin: 0 0 18px; }
+.venue { display: inline-block; font-size: 0.85rem; font-weight: 600; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; margin-bottom: 18px; }
+.authors { margin: 0 0 4px; font-size: 1.05rem; }
+.authors span { white-space: nowrap; }
+.affil { margin: 0 0 22px; font-size: 0.92rem; color: var(--muted); }
+.links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.btn { display: inline-block; padding: 8px 18px; border-radius: 8px; text-decoration: none; font-weight: 600;
+  background: var(--accent); color: var(--accent-fg); }
+.btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+h2 { font-size: 1.35rem; margin: 44px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+p { margin: 0 0 14px; }
+a { color: var(--accent); }
+figure { margin: 24px 0; }
+figure .plate { background: #ffffff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+figure img { display: block; width: 100%; height: auto; }
+figure.narrow .plate { max-width: 520px; margin: 0 auto; }
+figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 10px; }
+ul { padding-left: 1.2em; margin: 0 0 14px; }
+li { margin-bottom: 6px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 12px; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { background: var(--soft); border-bottom: 1px solid var(--line); }
+tr.group td { background: var(--soft); font-style: italic; color: var(--muted); text-align: left; }
+tbody tr + tr td { border-top: 1px solid var(--line); }
+.note { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+  overflow-x: auto; font-size: 0.85rem; line-height: 1.5; margin: 0; }
+code { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
+.bib { position: relative; }
+.copy { position: absolute; top: 8px; right: 8px; font: inherit; font-size: 0.8rem; cursor: pointer;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; }
+footer { margin-top: 56px; font-size: 0.85rem; color: var(--muted); text-align: center; }
+@media (max-width: 600px) {
+  body { font-size: 16px; }
+  main { padding-top: 32px; }
+  h1 { font-size: 1.7rem; }
+  .subtitle { font-size: 1.05rem; }
+  figure.wide .plate { overflow-x: auto; }
+  figure.wide img { width: 680px; max-width: none; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>AetherOS</h1>
+  <p class="subtitle">Reboot-Free Python and C with Per-Run Limits on Live Microcontroller Nodes</p>
+  <div class="venue">COMSNETS 2027 &middot; Demo Track</div>
+  <p class="authors">
+    <span>Ojas Gupta<sup>1</sup></span>, <span>Nipun Batra<sup>1</sup></span>,
+    <span>Gautam Gupta<sup>2</sup></span>, <span>Gulprit Singh<sup>2</sup></span>
+  </p>
+  <p class="affil"><sup>1</sup>Indian Institute of Technology Gandhinagar, India &nbsp;&nbsp; <sup>2</sup>Reliance Industries Limited, India</p>
+  <div class="links">
+    <a class="btn" href="https://github.com/sustainability-lab/AetherOS">Code</a>
+    <a class="btn ghost" href="#bibtex">BibTeX</a>
+  </div>
+</header>
+
+<figure class="wide">
+  <div class="plate"><img src="img/fig1.png" alt="Two pipelines. Native C: edit on a laptop, rebuild in 43.8 s, flash a 168 kB image and reboot in 4.2 s, new logic after 48.7 s while the node is offline. AetherOS: edit in a browser, send 307 bytes of source, run inside per-run limits, new logic after 0.14 s while the node keeps running." width="2088" height="388"></div>
+  <figcaption>Changing one rule on a deployed ESP32 (medians). Native C rebuilds the code, flashes a 168&nbsp;kB image and reboots, so the rule takes effect after 48.7&nbsp;s and the node runs no logic meanwhile. AetherOS receives only the rule's source and runs it inside per-run limits, taking effect after 0.14&nbsp;s over USB, or reaching other boards in 0.13 to 0.30&nbsp;s over ESP-NOW, while the node keeps running.</figcaption>
+</figure>
+
+<h2>Abstract</h2>
+<p>Wi-Fi microcontrollers such as the ESP32 run control logic in buildings, farms and laboratories, and that logic keeps changing. With a conventional embedded operating system, every change means a rebuild and a reboot, and the node stops working for close to a minute. Systems that change logic at run time still compile the new code on another computer, and scripting runtimes such as MicroPython offer one language and no limits on what a program may do.</p>
+<p>We built AetherOS, whose nodes take new logic as source code in Python, a subset of C89 or a small domain-specific language, with no compiler and no reboot. Each program runs with its own heap, a time budget and checked hardware access. We compare it with native C, stock MicroPython and the wasm3 WebAssembly interpreter on one ESP32, inject faults, and push rules to other boards over ESP-NOW. A rule change takes 0.14&nbsp;s, close to stock MicroPython and far below the 48.7&nbsp;s of a native rebuild, and the node survived all eight fault types we injected. The cost is speed, as Python operations run 17 to 165 times slower than native C. Attendees edit rules live, watch pins change in a browser and try to break the node.</p>
+
+<h2>How it works</h2>
+<figure class="narrow">
+  <div class="plate"><img src="img/fig2.png" alt="Architecture of one node: a dispatcher routes each program by language to MicroPython, PicoC or the Aether interpreter; every run executes inside its own heap, time budget, stack limit and pointer and register guard; shared bindings give access to GPIO, guarded registers, time and the pin blueprint, on top of FreeRTOS and the Wi-Fi and ESP-NOW stack." width="1036" height="792"></div>
+  <figcaption>Inside one AetherOS node. A laptop or another node sends only the program's source, a few hundred bytes. Everything else is in one firmware image flashed once. Each run executes inside its own limits (dashed box).</figcaption>
+</figure>
+<ul>
+  <li><strong>Three languages, no compiler.</strong> MicroPython, PicoC (a C89 interpreter) and the Aether DSL run on the node. Programs arrive over USB, from a browser IDE over Wi-Fi, or signed over ESP-NOW from another node.</li>
+  <li><strong>Per-run limits.</strong> Each run gets a private heap (32&nbsp;KiB for Python, 56&nbsp;KiB for C), a time budget, a stack limit, and a guard that keeps C pointers inside the run's memory or allow-listed registers.</li>
+  <li><strong>The node keeps running.</strong> An infinite loop, a NULL dereference or a protected register write ends the program with an error, not a reboot.</li>
+</ul>
+
+<h2>Demo</h2>
+<figure class="wide">
+  <div class="plate"><img src="img/fig3.png" alt="Three browser IDE screenshots: a Python threshold rule; GPIO4 in the live pin map going from LOW to HIGH; an infinite loop stopped at its execution budget while the node stays online." width="2088" height="368"></div>
+  <figcaption>(a) A threshold rule; only its source is sent. (b) GPIO4 in the live pin map follows the rule. (c) An infinite loop is stopped at its 30&nbsp;s budget, and the node stays online.</figcaption>
+</figure>
+
+<h2>Results on one ESP32</h2>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Measure</th><th>AetherOS Python</th><th>AetherOS C</th><th>Native C</th><th>Stock MicroPython</th><th>wasm3</th></tr>
+  </thead>
+  <tbody>
+    <tr class="group"><td colspan="6">One logic change, over USB serial</td></tr>
+    <tr><td>Update time (s)</td><td>0.14</td><td>0.15</td><td>48.7</td><td>0.06 / 0.11</td><td>6.0</td></tr>
+    <tr><td>Data sent (B)</td><td>307</td><td>369</td><td>167,600</td><td>296</td><td>4,577</td></tr>
+    <tr class="group"><td colspan="6">Running the logic, timed on-chip (&micro;s)</td></tr>
+    <tr><td>Loop iteration</td><td>12.3</td><td>115</td><td>0.075</td><td>10.7</td><td>1.03</td></tr>
+    <tr><td>Control rule, one run</td><td>821</td><td>745</td><td>5</td><td>575</td><td>11</td></tr>
+    <tr><td>GPIO write</td><td>5.2</td><td>102</td><td>0.31</td><td>1.6</td><td>1.0</td></tr>
+    <tr class="group"><td colspan="6">Fault containment</td></tr>
+    <tr><td>Fault types survived</td><td colspan="2">8 / 8</td><td>3 / 8</td><td>5 / 8</td><td>&ndash;</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">Medians of 20 runs (native C: 5 edits). Stock MicroPython's update times formed two clusters. wasm3 runs at 240&nbsp;MHz. A two-hour soak of 27,902 actions caused no reboot. Full details and footnotes are in the paper.</p>
+
+<h2 id="bibtex">BibTeX</h2>
+<div class="bib">
+<button class="copy" type="button" onclick="copyBib(this)">Copy</button>
+<pre><code id="bib">@inproceedings{gupta2027aetheros,
+  title     = {{AetherOS}: Reboot-Free {Python} and {C} with Per-Run Limits on Live Microcontroller Nodes},
+  author    = {Gupta, Ojas and Batra, Nipun and Gupta, Gautam and Singh, Gulprit},
+  booktitle = {Proceedings of the International Conference on COMmunication Systems and NETworkS (COMSNETS), Demo Track},
+  year      = {2027}
+}</code></pre>
+</div>
+
+<footer>Code under the Apache License 2.0. MicroPython, PicoC and wasm3 keep their own licenses.</footer>
+
+</main>
+<script>
+function copyBib(btn) {
+  var text = document.getElementById("bib").textContent;
+  try {
+    navigator.clipboard.writeText(text).then(function () {
+      btn.textContent = "Copied";
+      setTimeout(function () { btn.textContent = "Copy"; }, 1500);
+    });
+  } catch (e) {}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+# ==============================================================================
+# AetherNano-OS Git Ignore
+# ==============================================================================
+
+# PlatformIO & Embedded Toolchain Build Outputs
+.pio/
+.pioenvs/
+.piolibdeps/
+*.bin
+*.elf
+*.hex
+*.map
+
+# Compiled Object Files & Debug Symbols
+*.o
+*.obj
+*.so
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.a
+
+# Python Cache & Testing
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Sensitive or Local Machine Credentials
+wifi_credentials.txt
+AETHEROS_WIFI.txt
+device_vault.json
+device_credentials.json
+src/aetheros_config.h
+*.bak
+*.x
+
+# IDE & Editor Settings
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

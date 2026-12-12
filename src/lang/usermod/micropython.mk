@@ -1,0 +1,2 @@
+AETHER_MOD_DIR := $(USERMOD_DIR)
+SRC_USERMOD_C += $(AETHER_MOD_DIR)/modaether.c

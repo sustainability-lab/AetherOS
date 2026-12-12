@@ -1,0 +1,7 @@
+# From wasm3's ESP32 example: interpreter core in IRAM (archive renamed for this component)
+[mapping:wasm3]
+archive: libwasm3.a
+entries:
+    m3_core (noflash_text)
+    m3_exec (noflash_text)
+    m3_compile (noflash_text)

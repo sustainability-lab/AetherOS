@@ -1,0 +1,6 @@
+AetherOS
+Copyright 2026 Ojas Gupta, Nipun Batra, Gautam Gupta and Gulprit Singh
+
+This product includes software developed by third parties under their own
+licenses: MicroPython (MIT), PicoC (BSD 3-Clause) and wasm3 (MIT).
+See THIRD_PARTY.md.

@@ -1,0 +1,6 @@
+# From wasm3's ESP32 example: 32 KB main task stack, 240 MHz.
+# Unlike that example, the task watchdog stays enabled (as on AetherOS); the benchmark
+# modules yield through delay() between runs, as they do on WARDuino.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=32768
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y

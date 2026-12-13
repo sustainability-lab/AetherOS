@@ -1,0 +1,13 @@
+{
+  "note": "Chain order (base/STA MACs as printed by esptool). Position 0 and the last position are the ends on the laptop.",
+  "positions": [
+    "54:9d:ea:b3:71:2c",
+    "b4:a6:4a:72:0f:2c",
+    "b4:a6:4a:71:d0:2c",
+    "b4:a6:4a:71:fd:c4",
+    "b8:bb:11:2e:a7:38",
+    "54:9d:ea:b3:72:e0",
+    "20:50:0d:77:5f:b4",
+    "70:4b:ca:03:4a:68"
+  ]
+}

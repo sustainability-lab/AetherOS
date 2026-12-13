@@ -505,11 +505,34 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base,
 // -------------------------------------------------------------
 // WiFi SoftAP + Station Dual-Mode Setup
 // -------------------------------------------------------------
+#ifndef AE_TESTONLY_LOWPOWER
+#define AE_TESTONLY_LOWPOWER 0   // 1 = 8 dBm TX cap + staggered Wi-Fi start (shared USB power)
+#endif
+static int aether_testonly_chain_pos(void);   // TEST-ONLY, defined with the chain table
+static void aether_testonly_wtest(int pos, int trials, int reboots, int payload);
+static void aether_chain_console(const char *args);
+
 static void wifi_init_softap(void) {
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_ap();
+    esp_netif_t *ap_netif = esp_netif_create_default_wifi_ap();
     esp_netif_create_default_wifi_sta();
+    {
+        // TEST-ONLY: each chain board gets its own SSID (AetherOS_P<k>) and SoftAP subnet
+        // 192.168.(10+k).0/24, so boards can join and test each other over Wi-Fi.
+        int pos = aether_testonly_chain_pos();
+        if (pos >= 0 && ap_netif) {
+            snprintf(g_ssid, sizeof(g_ssid), "AetherOS_P%d", pos);
+            esp_netif_ip_info_t ip = {0};
+            ip.ip.addr = ESP_IP4TOADDR(192, 168, 10 + pos, 1);
+            ip.gw.addr = ESP_IP4TOADDR(192, 168, 10 + pos, 1);
+            ip.netmask.addr = ESP_IP4TOADDR(255, 255, 255, 0);
+            esp_netif_dhcps_stop(ap_netif);
+            esp_err_t e = esp_netif_set_ip_info(ap_netif, &ip);
+            esp_netif_dhcps_start(ap_netif);
+            printf("[TEST-ONLY] SoftAP SSID %s at 192.168.%d.1 (%s)\n", g_ssid, 10 + pos, e == ESP_OK ? "ok" : "IP set FAILED");
+        }
+    }
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
@@ -531,7 +554,26 @@ static void wifi_init_softap(void) {
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wifi_config));
+#if AE_TESTONLY_LOWPOWER
+    {
+        // TEST-ONLY (multi-board power): stagger the radio start 0-3 s by MAC so boards
+        // that power up together do not all draw the Wi-Fi start-up current at once.
+        uint8_t m[6] = {0};
+        esp_read_mac(m, ESP_MAC_WIFI_STA);
+        uint32_t stagger_ms = ((uint32_t)(m[3] ^ m[4] ^ m[5]) * 3000u) / 255u;
+        printf("[TEST-ONLY] Wi-Fi start delayed %u ms (stagger)\n", (unsigned)stagger_ms);
+        vTaskDelay(pdMS_TO_TICKS(stagger_ms));
+    }
+#endif
     ESP_ERROR_CHECK(esp_wifi_start());
+#if AE_TESTONLY_LOWPOWER
+    esp_wifi_set_max_tx_power(32);   // TEST-ONLY: 8 dBm cap
+#endif
+    {
+        int8_t pw = 0;
+        esp_wifi_get_max_tx_power(&pw);
+        printf("[TEST-ONLY] Wi-Fi TX power limit: %d (x0.25 dBm)%s\n", (int)pw, AE_TESTONLY_LOWPOWER ? " (low-power build)" : " (full power)");
+    }
 
     // Auto-connect Station: Default to saved NVS or placeholder or saved NVS
 #ifdef CONFIG_TARGET_WIFI_SSID
@@ -1729,6 +1771,46 @@ static bool aetheros_serial_poll_step(void) {
                         } else {
                             printf("[AetherWire] hmac bytes=%d reps=%d us_per_tag=%lld\n", bytes, reps, (long long)aetherwire_bench_tag_us(bytes, reps));
                         }
+                    } else if (strcmp(s_serial_line, "chain") == 0 || strncmp(s_serial_line, "chain ", 6) == 0) {
+                        aether_chain_console(s_serial_line + 5);   // TEST-ONLY
+                    } else if (strncmp(s_serial_line, "txpower", 7) == 0) {
+                        // TEST-ONLY: txpower [quarter-dBm 8..84]
+                        int q = 0;
+                        if (sscanf(s_serial_line + 7, "%d", &q) == 1 && q >= 8 && q <= 84) esp_wifi_set_max_tx_power((int8_t)q);
+                        int8_t pw = 0;
+                        esp_wifi_get_max_tx_power(&pw);
+                        printf("WT txpower %d (x0.25 dBm)\n", (int)pw);
+                    } else if (strncmp(s_serial_line, "wtest ", 6) == 0) {
+                        // TEST-ONLY: wtest <pos> <trials> <reboots>
+                        int pos = -1, tr = 10, rb = 3, pb = 4000;
+                        if (sscanf(s_serial_line + 6, "%d %d %d %d", &pos, &tr, &rb, &pb) < 1 || pos < 0 || pos > 9) {
+                            printf("WT usage: wtest <pos> [trials] [reboots]\n");
+                        } else {
+                            aether_testonly_wtest(pos, tr, rb, pb < 1 ? 1 : (pb > 8000 ? 8000 : pb));
+                        }
+                    } else if (strncmp(s_serial_line, "wire relay", 10) == 0) {
+                        // TEST-ONLY: wire relay [on|off]
+                        const char *a = s_serial_line + 10;
+                        while (*a == ' ') a++;
+                        if (!strcmp(a, "on")) aetherwire_set_relay(true);
+                        else if (!strcmp(a, "off")) aetherwire_set_relay(false);
+                        aetherwire_relay_status();
+                    } else if (strncmp(s_serial_line, "wire hear", 9) == 0) {
+                        // TEST-ONLY: wire hear <MAC> [MAC...] | wire hear clear | wire hear
+                        const char *a = s_serial_line + 9;
+                        while (*a == ' ') a++;
+                        if (*a) {
+                            aetherwire_hear_clear();
+                            if (strcmp(a, "clear") != 0) {
+                                char m[24];
+                                int n = 0;
+                                while (sscanf(a, "%23s%n", m, &n) == 1) {
+                                    if (!aetherwire_hear_add(m)) printf("[AetherWire relay] bad or extra MAC: %s\n", m);
+                                    a += n;
+                                }
+                            }
+                        }
+                        aetherwire_relay_status();
                     } else if (strcmp(s_serial_line, "wire stats") == 0) {
                         uint32_t tf, tb, rf, rb, sr;
                         aetherwire_get_stats(&tf, &tb, &rf, &rb, &sr);
@@ -2221,8 +2303,18 @@ static void aetheros_net_shell_task(void* pvParameters) {
 // -------------------------------------------------------------
 // Start HTTP Web Server
 // -------------------------------------------------------------
+// TEST-ONLY: disable Nagle on server sockets. A response goes out as headers + body in
+// separate small writes; with Nagle the body waits for the peer's delayed ACK (~250 ms).
+static esp_err_t testonly_httpd_open(httpd_handle_t hd, int fd) {
+    (void)hd;
+    int one = 1;
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+    return ESP_OK;
+}
+
 static httpd_handle_t start_webserver(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    (void)testonly_httpd_open;   // TEST-ONLY: Nagle kept on the server (TCP_NODELAY there caused tail-loss stalls)
     config.max_uri_handlers = 24;
     config.stack_size = 24576;
     config.lru_purge_enable = true;   // [SEC] recycle idle sockets instead of refusing new clients
@@ -2335,6 +2427,352 @@ static void aw_replay_store(const uint8_t id[6], uint32_t last) {
         nvs_close(h);
     }
 }
+// TEST-ONLY multi-hop chain, set at boot so relays need only power (no USB console).
+// Order = chain order (base/STA MACs). A board in the table starts AetherWire, listens
+// only to its chain neighbours (their STA and SoftAP addresses) and turns the relay on.
+static const uint8_t s_testonly_chain[][6] = {
+    {0x54, 0x9d, 0xea, 0xb3, 0x71, 0x2c},   // 0
+    {0xb4, 0xa6, 0x4a, 0x72, 0x0f, 0x2c},   // 1
+    {0xb4, 0xa6, 0x4a, 0x71, 0xd0, 0x2c},   // 2
+    {0xb4, 0xa6, 0x4a, 0x71, 0xfd, 0xc4},   // 3
+    {0xb8, 0xbb, 0x11, 0x2e, 0xa7, 0x38},   // 4
+    {0x54, 0x9d, 0xea, 0xb3, 0x72, 0xe0},   // 5
+    {0x20, 0x50, 0x0d, 0x77, 0x5f, 0xb4},   // 6
+    {0x70, 0x4b, 0xca, 0x03, 0x4a, 0x68},   // 7 (built-in end; extend with `chain set`)
+};
+static void aether_testonly_hear_board(const uint8_t sta[6]) {
+    char s[18];
+    uint64_t v = 0;
+    for (int i = 0; i < 6; i++) v = (v << 8) | sta[i];
+    snprintf(s, sizeof(s), "%02X:%02X:%02X:%02X:%02X:%02X", sta[0], sta[1], sta[2], sta[3], sta[4], sta[5]);
+    aetherwire_hear_add(s);
+    v += 1;                                     // SoftAP MAC = base + 1 (ESP-NOW sends on the AP interface)
+    snprintf(s, sizeof(s), "%02X:%02X:%02X:%02X:%02X:%02X", (unsigned)(v >> 40) & 0xFF, (unsigned)(v >> 32) & 0xFF,
+             (unsigned)(v >> 24) & 0xFF, (unsigned)(v >> 16) & 0xFF, (unsigned)(v >> 8) & 0xFF, (unsigned)v & 0xFF);
+    aetherwire_hear_add(s);
+    uint8_t ap[6];
+    for (int i = 0; i < 6; i++) ap[i] = (uint8_t)(v >> (40 - 8 * i));
+    aetherwire_nbr_add(ap);                     // acked unicast target for script pushes
+}
+// Chain configuration: set over the console (`chain set`, kept in NVS) or, if none is
+// stored, taken from the built-in table above by this board's base MAC.
+typedef struct { int pos; bool has_prev, has_next; uint8_t prev[6], next[6]; bool from_nvs; } ae_chain_cfg_t;
+static bool aether_chain_load_nvs(ae_chain_cfg_t *c) {
+    nvs_handle_t h;
+    if (nvs_open("aw_chain", NVS_READONLY, &h) != ESP_OK) return false;
+    int8_t pos = -1;
+    bool ok = nvs_get_i8(h, "pos", &pos) == ESP_OK && pos >= 0;
+    if (ok) {
+        size_t l = 6;
+        c->pos = pos;
+        c->has_prev = nvs_get_blob(h, "prev", c->prev, &l) == ESP_OK && l == 6;
+        l = 6;
+        c->has_next = nvs_get_blob(h, "next", c->next, &l) == ESP_OK && l == 6;
+        c->from_nvs = true;
+    }
+    nvs_close(h);
+    return ok;
+}
+static bool aether_chain_get(ae_chain_cfg_t *c) {
+    memset(c, 0, sizeof(*c));
+    c->pos = -1;
+    if (aether_chain_load_nvs(c)) return true;
+    uint8_t me[6] = {0};
+    esp_read_mac(me, ESP_MAC_WIFI_STA);
+    const int n = (int)(sizeof(s_testonly_chain) / sizeof(s_testonly_chain[0]));
+    for (int k = 0; k < n; k++) {
+        if (memcmp(me, s_testonly_chain[k], 6) != 0) continue;
+        c->pos = k;
+        if (k > 0) { c->has_prev = true; memcpy(c->prev, s_testonly_chain[k - 1], 6); }
+        if (k + 1 < n) { c->has_next = true; memcpy(c->next, s_testonly_chain[k + 1], 6); }
+        return true;
+    }
+    return false;
+}
+static int aether_testonly_chain_pos(void) {
+    ae_chain_cfg_t c;
+    return aether_chain_get(&c) ? c.pos : -1;
+}
+
+// ---- TEST-ONLY board-to-board Wi-Fi test (console: wtest <pos> <link_trials> <reboots>) ----
+// Joins board <pos>'s SoftAP as a station and measures, against its HTTP API:
+// /api/ping round trip, 4000-byte /api/file upload goodput (as the bench `link` test),
+// and reboot-to-service (POST /api/cmd reboot until /api/ping answers again).
+// Plain-socket HTTP/1.1 request (TCP_NODELAY, one connection per request, reads by
+// Content-Length or chunked terminator). Returns body bytes read, or -1 on failure.
+static int64_t wt_t_conn, wt_t_sent, wt_t_first, wt_t_body;
+static int wt_last_clen; static bool wt_last_chunked;   // phase timestamps of the last wt_http (us)
+static bool wt_send_all(int s, const char *p, int n) {
+    while (n > 0) { int w = send(s, p, n, 0); if (w <= 0) return false; p += w; n -= w; }
+    return true;
+}
+static int wt_http(const char *method, const char *url, const char *token, const char *body,
+                   char *resp, int resp_cap, int timeout_ms, int *status) {
+    if (status) *status = 0;
+    if (strncmp(url, "http://", 7) != 0) return -1;
+    char host[32];
+    const char *hp = url + 7, *slash = strchr(hp, '/');
+    size_t hl = slash ? (size_t)(slash - hp) : strlen(hp);
+    if (hl == 0 || hl >= sizeof(host)) return -1;
+    memcpy(host, hp, hl); host[hl] = '\0';
+    const char *path = slash ? slash : "/";
+    struct sockaddr_in a = {0};
+    a.sin_family = AF_INET; a.sin_port = htons(80);
+    if (inet_pton(AF_INET, host, &a.sin_addr) != 1) return -1;
+
+    int64_t t_start = esp_timer_get_time();
+    wt_t_conn = wt_t_sent = wt_t_first = wt_t_body = -1;
+    int s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s < 0) return -1;
+    struct timeval tv = { .tv_sec = timeout_ms / 1000, .tv_usec = (timeout_ms % 1000) * 1000 };
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    int one = 1;
+    setsockopt(s, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+    // connect with a timeout (non-blocking connect + select)
+    fcntl(s, F_SETFL, O_NONBLOCK);
+    int rc = connect(s, (struct sockaddr *)&a, sizeof(a));
+    if (rc != 0 && errno != EINPROGRESS) { close(s); return -1; }
+    if (rc != 0) {
+        fd_set wf; FD_ZERO(&wf); FD_SET(s, &wf);
+        struct timeval ct = tv;
+        if (select(s + 1, NULL, &wf, NULL, &ct) <= 0) { close(s); return -1; }
+        int err = 0; socklen_t el = sizeof(err);
+        getsockopt(s, SOL_SOCKET, SO_ERROR, &err, &el);
+        if (err) { close(s); return -1; }
+    }
+    fcntl(s, F_SETFL, 0);
+    wt_t_conn = esp_timer_get_time() - t_start;
+
+    int blen = body ? (int)strlen(body) : 0;
+    char hdr[320];
+    int hn = snprintf(hdr, sizeof(hdr),
+                      "%s %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
+                      "%s%s%sConnection: close\r\n\r\n",
+                      method, path, host, blen,
+                      (token && token[0]) ? "X-Aether-Token: " : "", (token && token[0]) ? token : "",
+                      (token && token[0]) ? "\r\n" : "");
+    if (hn <= 0 || hn >= (int)sizeof(hdr) || !wt_send_all(s, hdr, hn) || (blen && !wt_send_all(s, body, blen))) {
+        close(s); return -1;
+    }
+    wt_t_sent = esp_timer_get_time() - t_start;
+
+    // read headers
+    char hb[768];
+    int hlen = 0, hend = -1;
+    while (hend < 0 && hlen < (int)sizeof(hb) - 1) {
+        int r = recv(s, hb + hlen, sizeof(hb) - 1 - hlen, 0);
+        if (r <= 0) { close(s); return -1; }
+        if (wt_t_first < 0) wt_t_first = esp_timer_get_time() - t_start;
+        hlen += r; hb[hlen] = '\0';
+        char *e = strstr(hb, "\r\n\r\n");
+        if (e) hend = (int)(e - hb) + 4;
+    }
+    if (hend < 0) { close(s); return -1; }
+    int st = 0;
+    sscanf(hb, "HTTP/%*d.%*d %d", &st);
+    if (status) *status = st;
+    int clen = -1;
+    bool chunked = false;
+    for (char *l = hb; l && l < hb + hend; ) {
+        if (strncasecmp(l, "Content-Length:", 15) == 0) clen = atoi(l + 15);
+        if (strncasecmp(l, "Transfer-Encoding:", 18) == 0 && strstr(l, "chunked")) chunked = true;
+        l = strstr(l, "\r\n"); if (l) l += 2;
+    }
+    // body: what is already buffered, then the rest
+    int got = hlen - hend, n = 0;
+    if (resp && resp_cap > 0) { n = got < resp_cap - 1 ? got : resp_cap - 1; memcpy(resp, hb + hend, n); }
+    char tail[8] = {0};
+    while (clen < 0 || got < clen) {
+        if (chunked && got >= 5 && strcmp(tail, "0\r\n\r\n") == 0) break;
+        char buf[256];
+        int r = recv(s, buf, sizeof(buf), 0);
+        if (r <= 0) break;
+        if (resp && n < resp_cap - 1) { int c = r < resp_cap - 1 - n ? r : resp_cap - 1 - n; memcpy(resp + n, buf, c); n += c; }
+        got += r;
+        if (r >= 5) memcpy(tail, buf + r - 5, 5); tail[5] = '\0';
+    }
+    if (resp && resp_cap > 0) resp[n] = '\0';
+    wt_t_body = esp_timer_get_time() - t_start;
+    wt_last_clen = clen; wt_last_chunked = chunked;
+    close(s);
+    return got;
+}
+
+static bool wt_wait_sta(int timeout_ms) {
+    int64_t t0 = esp_timer_get_time(), last = 0;
+    while ((esp_timer_get_time() - t0) / 1000 < timeout_ms) {
+        if (g_sta_connected) return true;
+        if ((esp_timer_get_time() - last) / 1000 > 1000) { esp_wifi_connect(); last = esp_timer_get_time(); }
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    return g_sta_connected;
+}
+
+static bool wt_login(const char *base, char *token, size_t cap) {
+    char body[128], resp[160];
+    int st = 0;
+    snprintf(body, sizeof(body), "{\"password\":\"%s\"}", g_password);
+    char url[64];
+    snprintf(url, sizeof(url), "%s/api/login", base);
+    if (wt_http("POST", url, NULL, body, resp, sizeof(resp), 5000, &st) < 0 || st != 200) return false;
+    const char *p = strstr(resp, "\"token\":\"");
+    if (!p) return false;
+    p += 9;
+    size_t i = 0;
+    while (p[i] && p[i] != '"' && i + 1 < cap) { token[i] = p[i]; i++; }
+    token[i] = '\0';
+    return i > 0;
+}
+
+static void aether_testonly_wtest(int pos, int trials, int reboots, int payload) {
+    char ssid[33], base[40], url[64], token[80] = {0};
+    snprintf(ssid, sizeof(ssid), "AetherOS_P%d", pos);
+    snprintf(base, sizeof(base), "http://192.168.%d.1", 10 + pos);
+    if (pos == aether_testonly_chain_pos()) { printf("WT error cannot test own SoftAP\n"); return; }
+
+    wifi_config_t sta = { .sta = { .scan_method = WIFI_FAST_SCAN, .channel = 1, .threshold.authmode = WIFI_AUTH_WPA2_PSK,
+                                   .pmf_cfg = { .capable = true, .required = false } } };
+    strncpy((char*)sta.sta.ssid, ssid, sizeof(sta.sta.ssid));
+    strncpy((char*)sta.sta.password, g_password, sizeof(sta.sta.password));
+    esp_wifi_disconnect();
+    vTaskDelay(pdMS_TO_TICKS(200));
+    g_sta_connected = false;
+    esp_wifi_set_config(WIFI_IF_STA, &sta);
+    int64_t tj = esp_timer_get_time();
+    esp_wifi_connect();
+    if (!wt_wait_sta(20000)) { printf("WT error join %s failed\n", ssid); return; }
+    printf("WT join %s ms=%lld ip=%s\n", ssid, (long long)((esp_timer_get_time() - tj) / 1000), g_sta_ip);
+    if (!wt_login(base, token, sizeof(token))) { printf("WT error login to %s failed\n", base); goto out; }
+
+    snprintf(url, sizeof(url), "%s/api/ping", base);
+    for (int i = 0; i < trials; i++) {
+        int st = 0;
+        int64_t t0 = esp_timer_get_time();
+        int n = wt_http("GET", url, token, NULL, NULL, 0, 3000, &st);
+        printf("WT ping %d us=%lld status=%d%s\n", i, (long long)(esp_timer_get_time() - t0), st, n < 0 ? " FAIL" : "");
+    }
+
+    {
+        char *body = (char *)malloc(payload + 64);
+        if (!body) { printf("WT error no memory\n"); goto out; }
+        int k = snprintf(body, 64, "{\"name\":\"wt_blob.txt\",\"content\":\"");
+        memset(body + k, 'x', payload);
+        strcpy(body + k + payload, "\"}");
+        snprintf(url, sizeof(url), "%s/api/file", base);
+        for (int i = 0; i < trials; i++) {
+            int st = 0;
+            int64_t t0 = esp_timer_get_time();
+            int n = wt_http("POST", url, token, body, NULL, 0, 10000, &st);
+            int64_t us = esp_timer_get_time() - t0;
+            printf("WT link %d bytes=%d us=%lld Bps=%lld status=%d%s conn_us=%lld sent_us=%lld first_us=%lld body_us=%lld clen=%d chunked=%d\n", i, payload, (long long)us,
+                   us > 0 ? (long long)payload * 1000000LL / us : 0LL, st, n < 0 ? " FAIL" : "",
+                   (long long)wt_t_conn, (long long)wt_t_sent, (long long)wt_t_first, (long long)wt_t_body, wt_last_clen, (int)wt_last_chunked);
+        }
+        free(body);
+        snprintf(url, sizeof(url), "%s/api/cmd", base);
+        wt_http("POST", url, token, "{\"cmd\":\"rm wt_blob.txt\"}", NULL, 0, 3000, NULL);
+    }
+
+    for (int i = 0; i < reboots; i++) {
+        snprintf(url, sizeof(url), "%s/api/cmd", base);
+        int64_t t0 = esp_timer_get_time();
+        wt_http("POST", url, token, "{\"cmd\":\"reboot\"}", NULL, 0, 3000, NULL);
+        // wait for the service to go away (station drops or ping stops answering)
+        snprintf(url, sizeof(url), "%s/api/ping", base);
+        int64_t td = esp_timer_get_time();
+        while ((esp_timer_get_time() - td) < 10000000LL) {
+            int st = 0;
+            if (!g_sta_connected || wt_http("GET", url, NULL, NULL, NULL, 0, 400, &st) < 0) break;
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        int64_t up = -1;
+        while ((esp_timer_get_time() - t0) < 90000000LL) {
+            if (!g_sta_connected) { wt_wait_sta(3000); continue; }
+            int st = 0;
+            if (wt_http("GET", url, NULL, NULL, NULL, 0, 500, &st) >= 0 && st > 0) { up = esp_timer_get_time() - t0; break; }
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        printf("WT reboot %d to_service_ms=%lld%s\n", i, up >= 0 ? (long long)(up / 1000) : -1LL, up < 0 ? " TIMEOUT" : "");
+        if (up < 0 || !wt_login(base, token, sizeof(token))) { printf("WT error relogin failed\n"); break; }
+        vTaskDelay(pdMS_TO_TICKS(2000));
+    }
+out:
+    esp_wifi_disconnect();
+    printf("WT done %s\n", ssid);
+}
+
+static void aether_chain_print_mac(const char *label, bool has, const uint8_t m[6]) {
+    if (has) printf(" %s=%02X:%02X:%02X:%02X:%02X:%02X", label, m[0], m[1], m[2], m[3], m[4], m[5]);
+    else printf(" %s=-", label);
+}
+static void aether_chain_apply(const ae_chain_cfg_t *c) {
+    aetherwire_init(AW_DEFAULT_CLUSTER_ID, 1);
+    aetherwire_hear_clear();
+    aetherwire_nbr_clear();
+    if (c->has_prev) aether_testonly_hear_board(c->prev);
+    if (c->has_next) aether_testonly_hear_board(c->next);
+    aetherwire_set_relay(true);
+    printf("[TEST-ONLY] chain position %d (%s),", c->pos, c->from_nvs ? "set over console" : "built-in table");
+    aether_chain_print_mac("prev", c->has_prev, c->prev);
+    aether_chain_print_mac("next", c->has_next, c->next);
+    printf(", relay on\n");
+    aetherwire_relay_status();
+}
+static void aether_testonly_chain_init(void) {
+    ae_chain_cfg_t c;
+    if (aether_chain_get(&c)) aether_chain_apply(&c);
+    else printf("[TEST-ONLY] no chain configured (use: chain set <pos> <prev-mac|-> <next-mac|->); relay off\n");
+}
+
+// console: chain | chain set <pos> <prev|-> <next|-> | chain clear
+static void aether_chain_console(const char *args) {
+    while (*args == ' ') args++;
+    if (strncmp(args, "set ", 4) == 0) {
+        int pos = -1;
+        char a[24] = {0}, b[24] = {0};
+        ae_chain_cfg_t c;
+        memset(&c, 0, sizeof(c));
+        if (sscanf(args + 4, "%d %23s %23s", &pos, a, b) != 3 || pos < 0 || pos > 99) {
+            printf("[TEST-ONLY] usage: chain set <pos> <prev-mac|-> <next-mac|->\n");
+            return;
+        }
+        c.pos = pos;
+        c.has_prev = strcmp(a, "-") != 0 && aetherwire_parse_mac(a, c.prev);
+        c.has_next = strcmp(b, "-") != 0 && aetherwire_parse_mac(b, c.next);
+        if ((strcmp(a, "-") != 0 && !c.has_prev) || (strcmp(b, "-") != 0 && !c.has_next)) {
+            printf("[TEST-ONLY] bad MAC address\n");
+            return;
+        }
+        nvs_handle_t h;
+        if (nvs_open("aw_chain", NVS_READWRITE, &h) == ESP_OK) {
+            nvs_set_i8(h, "pos", (int8_t)pos);
+            if (c.has_prev) nvs_set_blob(h, "prev", c.prev, 6); else nvs_erase_key(h, "prev");
+            if (c.has_next) nvs_set_blob(h, "next", c.next, 6); else nvs_erase_key(h, "next");
+            nvs_commit(h);
+            nvs_close(h);
+        }
+        c.from_nvs = true;
+        aether_chain_apply(&c);
+        printf("[TEST-ONLY] saved; SSID AetherOS_P%d / 192.168.%d.1 applies after reboot\n", pos, 10 + pos);
+    } else if (strncmp(args, "clear", 5) == 0) {
+        nvs_handle_t h;
+        if (nvs_open("aw_chain", NVS_READWRITE, &h) == ESP_OK) { nvs_erase_all(h); nvs_commit(h); nvs_close(h); }
+        printf("[TEST-ONLY] chain setting cleared (built-in table applies after reboot)\n");
+    } else {
+        ae_chain_cfg_t c;
+        if (aether_chain_get(&c)) {
+            printf("[TEST-ONLY] chain position %d (%s),", c.pos, c.from_nvs ? "set over console" : "built-in table");
+            aether_chain_print_mac("prev", c.has_prev, c.prev);
+            aether_chain_print_mac("next", c.has_next, c.next);
+            printf("\n");
+        } else {
+            printf("[TEST-ONLY] no chain configured\n");
+        }
+        aetherwire_relay_status();
+    }
+}
+
 static void aether_mesh_security_init(void) {
 #ifdef CONFIG_MESH_KEY
     const char* mesh = CONFIG_MESH_KEY;                 // fleet key written by provision.py
@@ -2379,6 +2817,7 @@ void app_main(void) {
 #if (CONFIG_EXECUTION_PROFILE != CONFIG_PROFILE_MINIMAL_STANDALONE)
     wifi_init_softap();
     start_webserver();
+    aether_testonly_chain_init();
 #endif
 
 #if (CONFIG_EXECUTION_PROFILE == CONFIG_PROFILE_FREERTOS_MULTITASK)

@@ -41,6 +41,9 @@
 #include "esp_timer.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
 #endif
 
 #ifdef __cplusplus
@@ -75,6 +78,15 @@ typedef enum {
 #define AW_MAX_PEERS            16
 #define AW_DEFAULT_CLUSTER_ID   0x4091
 #define AW_REASSEMBLY_TIMEOUT_MS 3000
+
+// TEST-ONLY multi-hop relay (not in the paper firmware). Every message leaves its
+// origin with ttl = AW_TTL_DEFAULT; a relay forwards a signed script push unchanged
+// (same body and trailer, so the origin's signature and counter still verify) with
+// ttl - 1. Duplicates are dropped by the per-origin replay counter.
+#ifndef AW_TTL_DEFAULT
+#define AW_TTL_DEFAULT          12
+#endif
+#define AW_HEAR_MAX             8      // test topology: accept frames only from these MACs
 
 // Authentication trailer appended to the message before fragmentation:
 //   sender_id[6] | dest_mac[6] | counter[4, big-endian] | HMAC-SHA-256 tag[16]
@@ -133,6 +145,7 @@ typedef struct {
     size_t   total_bytes;
     int64_t  start_time_ms;
     int8_t   rssi;
+    uint8_t  ttl;           // TEST-ONLY relay: ttl of the first fragment
     bool     active;
     char     buffer[AW_MAX_WIRE_LEN + 1];   // +1 keeps the NUL terminator in bounds
 } aetherwire_reassembly_t;
@@ -167,6 +180,44 @@ static aetherwire_script_cb_t   s_aw_script_cb = NULL;
 static uint32_t s_aw_tx_frames = 0, s_aw_tx_bytes = 0, s_aw_rx_frames = 0, s_aw_rx_bytes = 0;
 static uint32_t s_aw_scripts_rx = 0;
 
+// TEST-ONLY relay state (console: `wire relay on|off`, `wire hear <MAC>...|clear`)
+static bool     s_aw_relay = false;
+static uint8_t  s_aw_rx_ttl = AW_TTL_DEFAULT;      // ttl of the message being delivered (RX path)
+static uint8_t  s_aw_hear[AW_HEAR_MAX][6];
+static int      s_aw_hear_n = 0;
+static uint32_t s_aw_relayed = 0, s_aw_relay_dups = 0, s_aw_heard_dropped = 0;
+
+// TEST-ONLY fix 2: per-hop reliability. With neighbours set, signed script pushes go
+// to each neighbour as ESP-NOW unicast (802.11 ACK + hardware retries); the sender
+// also waits for the send-done callback and retries a fragment up to 3 more times.
+#define AW_NBR_MAX 4
+static uint8_t  s_aw_nbr[AW_NBR_MAX][6];   // neighbour radio (SoftAP) MACs
+static int      s_aw_nbr_n = 0;
+static uint32_t s_aw_tx_retries = 0, s_aw_tx_fail = 0, s_aw_jobs_dropped = 0;
+static bool     s_aw_defer_store = false;   // replay counter NVS write done by the worker
+
+#ifdef ESP_PLATFORM
+// TEST-ONLY fix 1: the radio receive path only verifies, de-duplicates and queues a
+// signed script; forwarding, the NVS replay write, the flash write and the script
+// hand-off run in this worker task, so the radio task is never blocked by flash.
+typedef struct {
+    uint16_t len;
+    uint8_t  flags, ttl;
+    int8_t   rssi;
+    bool     forward, for_us;
+    uint8_t  src_mac[6];
+    char     src_str[18];
+    uint8_t  origin[6];
+    uint32_t ctr;
+    char     data[];            // wire bytes: body + auth trailer (+1 NUL)
+} aw_job_t;
+static QueueHandle_t     s_aw_jobq = NULL;
+static SemaphoreHandle_t s_aw_txsem = NULL;
+static volatile int      s_aw_tx_status = -1;
+static uint8_t           s_aw_tx_pending[6];
+static TaskHandle_t      s_aw_rx_task = NULL;   // the Wi-Fi task (never waits for ACKs)
+#endif
+
 // ---- ESP-NOW ping/pong (radio latency and loss, answered from the radio task) ----
 #define AW_PING_MAGIC     "\x01" "AWPING"
 #define AW_PONG_MAGIC     "\x01" "AWPONG"
@@ -194,7 +245,8 @@ static inline int64_t aw_now_us(void) {
 }
 // defined below; used by the pong reply in aetherwire_deliver()
 static inline bool aetherwire_send_raw(const uint8_t *dst_mac, const uint8_t *data, size_t len, uint8_t flags, aetherwire_qos_t qos);
-static aetherwire_peer_t        s_aw_peers[AW_MAX_PEERS] = {0};
+static bool aetherwire_forward(const uint8_t *wire, size_t wire_len, uint8_t flags, uint8_t ttl, const uint8_t *from);
+static aetherwire_peer_t       s_aw_peers[AW_MAX_PEERS] = {0};
 static aetherwire_reassembly_t  s_aw_slots[AW_MAX_REASSEMBLY_SLOTS] = {0};
 
 static char                     s_aw_last_msg[AW_MAX_MSG_LEN + 1] = {0};
@@ -353,7 +405,7 @@ static bool aetherwire_replay_check_and_update(const uint8_t sender_id[6], uint3
     memcpy(e->sender_id, sender_id, 6);
     e->last_counter = counter;
     e->used = true;
-    if (persistent && s_aw_replay_store_cb) s_aw_replay_store_cb(sender_id, counter);
+    if (persistent && s_aw_replay_store_cb && !s_aw_defer_store) s_aw_replay_store_cb(sender_id, counter);
     return true;
 }
 
@@ -419,15 +471,46 @@ static bool aetherwire_deliver(const uint8_t *src_mac, const char *src_mac_str, 
             }
             // Destination binding: broadcast, or one of our own interface addresses
             const uint8_t *dst = tr + 6;
+            bool for_us = true;
             if (!aetherwire_is_bcast(dst)) {
                 uint8_t ap[6], sta[6];
                 aetherwire_self_macs(ap, sta);
-                if (memcmp(dst, ap, 6) != 0 && memcmp(dst, sta, 6) != 0) return false;
+                for_us = (memcmp(dst, ap, 6) == 0 || memcmp(dst, sta, 6) == 0);
             }
+            // TEST-ONLY relay: only signed script pushes with hops left are forwarded
+            bool relay = s_aw_relay && (flags & AW_FLAG_SCRIPT) && s_aw_rx_ttl > 1;
+            if (!for_us && !relay) return false;
+            if (relay && memcmp(tr, s_aw_self_id, 6) == 0) return false;   // our own push echoed back
             uint32_t ctr = ((uint32_t)tr[12] << 24) | ((uint32_t)tr[13] << 16) | ((uint32_t)tr[14] << 8) | tr[15];
             if (!aetherwire_replay_check_and_update(tr, ctr, (flags & AW_FLAG_SCRIPT) != 0)) {
+                if (s_aw_relay && s_aw_rx_ttl < AW_TTL_DEFAULT) { s_aw_relay_dups++; return false; }  // copy via another relay
                 printf("[AetherWire] Dropped replayed/stale message from %s (counter %u)\n", src_mac_str, (unsigned)ctr);
                 return false;
+            }
+#ifdef ESP_PLATFORM
+            if (s_aw_jobq && (flags & AW_FLAG_SCRIPT)) {
+                // Fix 1: hand everything slow to the worker; the radio task returns at once.
+                aw_job_t *j = (aw_job_t *)malloc(sizeof(aw_job_t) + len + 1);
+                if (!j) { s_aw_jobs_dropped++; return false; }
+                j->len = (uint16_t)len; j->flags = flags; j->ttl = s_aw_rx_ttl; j->rssi = rssi;
+                j->forward = relay; j->for_us = for_us;
+                memcpy(j->src_mac, src_mac, 6);
+                strncpy(j->src_str, src_mac_str, sizeof(j->src_str) - 1); j->src_str[sizeof(j->src_str) - 1] = '\0';
+                memcpy(j->origin, tr, 6); j->ctr = ctr;
+                memcpy(j->data, buf, len); j->data[len] = '\0';
+                if (xQueueSend(s_aw_jobq, &j, 0) != pdTRUE) { free(j); s_aw_jobs_dropped++; return false; }
+                return true;
+            }
+#endif
+            if (relay) {
+                // Forward the original bytes (body + trailer) before they are modified below.
+                aetherwire_forward((const uint8_t *)buf, len, flags, (uint8_t)(s_aw_rx_ttl - 1), src_mac);
+                if (!for_us) return false;
+            }
+            if (s_aw_relay && (flags & AW_FLAG_SCRIPT)) {
+                printf("[AetherWire relay] script from origin %02X:%02X:%02X:%02X:%02X:%02X counter %u arrived after %d hop(s) via %s\n",
+                       tr[0], tr[1], tr[2], tr[3], tr[4], tr[5], (unsigned)ctr,
+                       (int)AW_TTL_DEFAULT - (int)s_aw_rx_ttl + 1, src_mac_str);
             }
             authed = true;
         }
@@ -558,6 +641,13 @@ static void aetherwire_process_rx_packet(const uint8_t *src_mac, const uint8_t *
     if (s_aw_cluster_filter && hdr.cluster_id != s_aw_cluster_id) return;
 
     if (!src_mac) src_mac = (const uint8_t*)"\xAE\x00\x10\x24\x55\xAA";
+
+    // TEST-ONLY topology filter: with a hear-list set, frames from other radios are ignored
+    if (s_aw_hear_n > 0) {
+        bool heard = false;
+        for (int i = 0; i < s_aw_hear_n; i++) if (memcmp(s_aw_hear[i], src_mac, 6) == 0) { heard = true; break; }
+        if (!heard) { s_aw_heard_dropped++; return; }
+    }
     int64_t now_ms = (int64_t)ae_time_ms();
 
     // Update peer tracking table
@@ -570,6 +660,7 @@ static void aetherwire_process_rx_packet(const uint8_t *src_mac, const uint8_t *
     if (hdr.total_chunks == 1) {
         memcpy(s_aw_fast_buf, payload, hdr.payload_len);
         s_aw_fast_buf[hdr.payload_len] = '\0';
+        s_aw_rx_ttl = hdr.ttl;
         aetherwire_deliver(src_mac, mac_str, s_aw_fast_buf, hdr.payload_len, hdr.cluster_id, hdr.flags, rssi);
         return;
     }
@@ -614,6 +705,7 @@ static void aetherwire_process_rx_packet(const uint8_t *src_mac, const uint8_t *
         target_slot->msg_id = hdr.msg_id;
         target_slot->flags = hdr.flags;
         target_slot->total_chunks = hdr.total_chunks;
+        target_slot->ttl = hdr.ttl;
         target_slot->start_time_ms = now_ms;
         target_slot->active = true;
     }
@@ -634,6 +726,7 @@ static void aetherwire_process_rx_packet(const uint8_t *src_mac, const uint8_t *
     if (target_slot->chunks_received >= target_slot->total_chunks) {
         target_slot->total_bytes = (size_t)(target_slot->total_chunks - 1) * AW_CHUNK_PAYLOAD_MAX
                                    + target_slot->last_chunk_len;
+        s_aw_rx_ttl = target_slot->ttl;
         aetherwire_deliver(target_slot->src_mac, target_slot->src_mac_str, target_slot->buffer,
                            target_slot->total_bytes, hdr.cluster_id, target_slot->flags, target_slot->rssi);
         target_slot->active = false;
@@ -650,7 +743,14 @@ static void aetherwire_hal_rx_adapter(const uint8_t *mac, const uint8_t *payload
 #endif
 
 #ifdef ESP_PLATFORM
+static void aw_worker_task(void *arg);
+static void aw_send_done_cb(const esp_now_send_info_t *tx, esp_now_send_status_t st) {
+    if (tx && tx->des_addr && memcmp(tx->des_addr, s_aw_tx_pending, 6) != 0) return;   // not the fragment we wait for
+    s_aw_tx_status = (int)st;
+    if (s_aw_txsem) xSemaphoreGive(s_aw_txsem);
+}
 static void aetherwire_raw_recv_cb(const esp_now_recv_info_t *info, const uint8_t *data, int data_len) {
+    if (!s_aw_rx_task) s_aw_rx_task = xTaskGetCurrentTaskHandle();
     const uint8_t *src_mac = info ? info->src_addr : (const uint8_t*)"\0\0\0\0\0\0";
     int8_t rssi = (info && info->rx_ctrl) ? info->rx_ctrl->rssi : 0;
     aetherwire_process_rx_packet(src_mac, data, data_len, rssi);
@@ -686,6 +786,14 @@ static inline bool aetherwire_init(uint16_t cluster_id, uint8_t channel) {
     bcast_peer.ifidx = WIFI_IF_AP;
     esp_now_add_peer(&bcast_peer);
     esp_wifi_get_mac(WIFI_IF_STA, s_aw_self_id);   // stable sender identity for signatures
+    // TEST-ONLY fixes: send-done callback (per-fragment ACK), job queue and worker task
+    if (!s_aw_txsem) s_aw_txsem = xSemaphoreCreateBinary();
+    esp_now_register_send_cb(aw_send_done_cb);
+    if (!s_aw_jobq) {
+        s_aw_jobq = xQueueCreate(16, sizeof(aw_job_t *));
+        if (s_aw_jobq && xTaskCreate(aw_worker_task, "aw_worker", 8192, NULL, 6, NULL) == pdPASS) s_aw_defer_store = true;
+        else printf("[AetherWire] worker task not started; processing stays in the radio task\n");
+    }
 #else
     ae_hal_radio_register_rx(aetherwire_hal_rx_adapter);
     ae_hal_radio_get_mac(s_aw_self_id);
@@ -736,13 +844,54 @@ static inline bool aetherwire_send_chunk(const uint8_t *dst_mac, const aetherwir
     return sent;
 }
 
+// TEST-ONLY fix 2: unicast one fragment and wait for the MAC-layer ACK (send-done
+// callback); retry up to 3 more times. Never called from the Wi-Fi task.
+static bool aw_send_chunk_acked(const uint8_t *dst_mac, const aetherwire_hdr_t *hdr, const uint8_t *payload) {
+#ifdef ESP_PLATFORM
+    if (!s_aw_txsem || xTaskGetCurrentTaskHandle() == s_aw_rx_task) return aetherwire_send_chunk(dst_mac, hdr, payload);
+    for (int attempt = 0; attempt < 4; attempt++) {
+        if (attempt) s_aw_tx_retries++;
+        xSemaphoreTake(s_aw_txsem, 0);                  // clear a stale signal
+        memcpy(s_aw_tx_pending, dst_mac, 6);
+        s_aw_tx_status = -1;
+        if (!aetherwire_send_chunk(dst_mac, hdr, payload)) { vTaskDelay(pdMS_TO_TICKS(2)); continue; }
+        if (xSemaphoreTake(s_aw_txsem, pdMS_TO_TICKS(50)) == pdTRUE && s_aw_tx_status == ESP_NOW_SEND_SUCCESS) return true;
+    }
+    s_aw_tx_fail++;
+    return false;
+#else
+    return aetherwire_send_chunk(dst_mac, hdr, payload);
+#endif
+}
+
+// Send one fragment of a script push: to every neighbour (acked unicast) when the
+// test chain is set, otherwise as before. `skip` = neighbour it came from (or NULL).
+static bool aw_send_script_chunk(const uint8_t *dst_mac, const aetherwire_hdr_t *hdr, const uint8_t *payload,
+                                 const uint8_t *skip) {
+    if (s_aw_nbr_n == 0 || !aetherwire_is_bcast(dst_mac)) return aetherwire_send_chunk(dst_mac, hdr, payload);
+    bool ok = true;
+    for (int k = 0; k < s_aw_nbr_n; k++) {
+        if (skip && memcmp(skip, s_aw_nbr[k], 6) == 0) continue;
+        if (!aw_send_chunk_acked(s_aw_nbr[k], hdr, payload)) ok = false;
+    }
+    return ok;
+}
+
 // Transmit arbitrary-length payload (auto-fragmented, signed when a mesh key is installed)
 static inline bool aetherwire_send_raw(const uint8_t *dst_mac, const uint8_t *data, size_t len, uint8_t flags, aetherwire_qos_t qos) {
     if (!s_aw_initialized) aetherwire_init(s_aw_cluster_id, s_aw_channel);
     if (!data || len == 0) return false;
     if (len > AW_MAX_MSG_LEN) return false;   // reject instead of silently truncating
 
+#ifdef ESP_PLATFORM
+    // The Wi-Fi task (pong replies) must not block behind a worker waiting for ACKs.
+    if (s_aw_tx_mutex) {
+        if (s_aw_rx_task && xTaskGetCurrentTaskHandle() == s_aw_rx_task) { if (!ae_mutex_lock(s_aw_tx_mutex, 20)) return false; }
+        else ae_mutex_lock(s_aw_tx_mutex, 0xFFFFFFFF);
+    }
+#else
     if (s_aw_tx_mutex) ae_mutex_lock(s_aw_tx_mutex, 0xFFFFFFFF);
+#endif
 
     const uint8_t *wire = data;
     size_t wire_len = len;
@@ -782,7 +931,7 @@ static inline bool aetherwire_send_raw(const uint8_t *dst_mac, const uint8_t *da
             .version = AETHERWIRE_VERSION,
             .flags = (uint8_t)(flags | (total_chunks > 1 ? AW_FLAG_FRAGMENT : 0)),
             .qos = (uint8_t)qos,
-            .ttl = 5,
+            .ttl = AW_TTL_DEFAULT,
             .cluster_id = s_aw_cluster_id,
             .msg_id = current_msg_id,
             .chunk_idx = i,
@@ -790,12 +939,126 @@ static inline bool aetherwire_send_raw(const uint8_t *dst_mac, const uint8_t *da
             .payload_len = (uint8_t)chunk_len
         };
 
-        if (!aetherwire_send_chunk(dst_mac, &hdr, wire + offset)) {
-            all_ok = false;
-        }
+        bool ok = (flags & AW_FLAG_SCRIPT) && s_aw_relay ? aw_send_script_chunk(dst_mac, &hdr, wire + offset, NULL)
+                                                         : aetherwire_send_chunk(dst_mac, &hdr, wire + offset);
+        if (!ok) all_ok = false;
     }
     if (s_aw_tx_mutex) ae_mutex_unlock(s_aw_tx_mutex);
     return all_ok;
+}
+
+// TEST-ONLY relay: rebroadcast an already-signed message (body + trailer, unchanged)
+// with a new message id and the given ttl. Not re-signed: receivers verify the origin.
+static bool aetherwire_forward(const uint8_t *wire, size_t wire_len, uint8_t flags, uint8_t ttl, const uint8_t *from) {
+    static const uint8_t bcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    if (!wire || wire_len == 0 || wire_len > AW_MAX_WIRE_LEN) return false;
+    if (s_aw_tx_mutex) ae_mutex_lock(s_aw_tx_mutex, 0xFFFFFFFF);
+    uint16_t msg_id = ++s_aw_msg_seq;
+    uint8_t total_chunks = (uint8_t)((wire_len + AW_CHUNK_PAYLOAD_MAX - 1) / AW_CHUNK_PAYLOAD_MAX);
+    flags = (uint8_t)(flags & (uint8_t)~AW_FLAG_FRAGMENT);
+    bool all_ok = true;
+    for (uint8_t i = 0; i < total_chunks; i++) {
+        size_t offset = (size_t)i * AW_CHUNK_PAYLOAD_MAX;
+        size_t chunk_len = wire_len - offset;
+        if (chunk_len > AW_CHUNK_PAYLOAD_MAX) chunk_len = AW_CHUNK_PAYLOAD_MAX;
+        aetherwire_hdr_t hdr = {
+            .magic = { AETHERWIRE_MAGIC_0, AETHERWIRE_MAGIC_1 },
+            .version = AETHERWIRE_VERSION,
+            .flags = (uint8_t)(flags | (total_chunks > 1 ? AW_FLAG_FRAGMENT : 0)),
+            .qos = (uint8_t)AW_QOS_CRITICAL,
+            .ttl = ttl,
+            .cluster_id = s_aw_cluster_id,
+            .msg_id = msg_id,
+            .chunk_idx = i,
+            .total_chunks = total_chunks,
+            .payload_len = (uint8_t)chunk_len
+        };
+        if (!aw_send_script_chunk(bcast, &hdr, wire + offset, from)) all_ok = false;   // acked unicast to neighbours
+    }
+    if (s_aw_tx_mutex) ae_mutex_unlock(s_aw_tx_mutex);
+    s_aw_relayed++;
+    return all_ok;
+}
+
+
+// TEST-ONLY: neighbours for acked unicast (radio/SoftAP MACs)
+static inline void aetherwire_nbr_clear(void) { s_aw_nbr_n = 0; }
+static inline bool aetherwire_nbr_add(const uint8_t mac[6]) {
+    if (s_aw_nbr_n >= AW_NBR_MAX) return false;
+    memcpy(s_aw_nbr[s_aw_nbr_n++], mac, 6);
+    return true;
+}
+
+#ifdef ESP_PLATFORM
+// TEST-ONLY fix 1: everything slow for a signed script push runs here, not in the radio task.
+static void aw_worker_task(void *arg) {
+    (void)arg;
+    aw_job_t *j = NULL;
+    for (;;) {
+        if (xQueueReceive(s_aw_jobq, &j, portMAX_DELAY) != pdTRUE || !j) continue;
+        if (j->forward) aetherwire_forward((const uint8_t *)j->data, j->len, j->flags, (uint8_t)(j->ttl - 1), j->src_mac);
+        if (s_aw_replay_store_cb) s_aw_replay_store_cb(j->origin, j->ctr);
+        if (j->for_us && j->len >= AW_AUTH_TRAILER_LEN) {
+            if (s_aw_relay)
+                printf("[AetherWire relay] script from origin %02X:%02X:%02X:%02X:%02X:%02X counter %u arrived after %d hop(s) via %s\n",
+                       j->origin[0], j->origin[1], j->origin[2], j->origin[3], j->origin[4], j->origin[5], (unsigned)j->ctr,
+                       (int)AW_TTL_DEFAULT - (int)j->ttl + 1, j->src_str);
+            size_t len = (size_t)j->len - AW_AUTH_TRAILER_LEN;
+            char *buf = j->data;
+            buf[len] = '\0';
+            AW_LOCK();
+            size_t cpy = len < AW_MAX_MSG_LEN ? len : AW_MAX_MSG_LEN;
+            memcpy(s_aw_last_msg, buf, cpy);
+            s_aw_last_msg[cpy] = '\0';
+            strncpy(s_aw_last_mac, j->src_str, sizeof(s_aw_last_mac) - 1);
+            s_aw_last_mac[sizeof(s_aw_last_mac) - 1] = '\0';
+            s_aw_last_rssi = j->rssi;
+            s_aw_has_new = true;
+            AW_UNLOCK();
+            char *nl = memchr(buf, '\n', len);
+            if (nl) {
+                *nl = '\0';
+                const char *code = nl + 1;
+                size_t code_len = len - (size_t)(code - buf);
+                if (!aetherwire_script_name_ok(buf)) {
+                    printf("[AetherWire OTA] Rejected script with unsafe filename from %s\n", j->src_str);
+                } else {
+                    printf("\n[AetherWire OTA] Received signed script update: '%s' (%u bytes) from %s\n",
+                           buf, (unsigned)code_len, j->src_str);
+                    s_aw_scripts_rx++;
+                    if (fs_write(buf, code, code_len))
+                        printf("[AetherWire OTA] Script written to Flash CAS (/aetherfs/%s). Hot-reloading...\n", buf);
+                    else
+                        printf("[AetherWire OTA] Failed to store script '%s'\n", buf);
+                    if (s_aw_script_cb) s_aw_script_cb(buf, code, code_len);
+                }
+                *nl = '\n';
+            }
+            if (s_aw_rx_cb) s_aw_rx_cb(j->src_mac, j->src_str, (const uint8_t *)buf, len, j->rssi, j->flags);
+        }
+        free(j);
+    }
+}
+#endif
+
+static inline void aetherwire_set_relay(bool on) { s_aw_relay = on; }
+static inline bool aetherwire_get_relay(void) { return s_aw_relay; }
+static inline void aetherwire_hear_clear(void) { s_aw_hear_n = 0; }
+static inline bool aetherwire_hear_add(const char *mac_str) {
+    uint8_t mac[6];
+    if (s_aw_hear_n >= AW_HEAR_MAX || !aetherwire_parse_mac(mac_str, mac)) return false;
+    memcpy(s_aw_hear[s_aw_hear_n++], mac, 6);
+    return true;
+}
+static inline void aetherwire_relay_status(void) {
+    printf("[AetherWire relay] relay=%s ttl=%d relayed=%u dups=%u heard_dropped=%u tx_retries=%u tx_fail=%u jobs_dropped=%u nbrs=%d hear=",
+           s_aw_relay ? "on" : "off", AW_TTL_DEFAULT, (unsigned)s_aw_relayed, (unsigned)s_aw_relay_dups,
+           (unsigned)s_aw_heard_dropped, (unsigned)s_aw_tx_retries, (unsigned)s_aw_tx_fail, (unsigned)s_aw_jobs_dropped, s_aw_nbr_n);
+    if (s_aw_hear_n == 0) printf("all");
+    for (int i = 0; i < s_aw_hear_n; i++)
+        printf("%s%02X:%02X:%02X:%02X:%02X:%02X", i ? "," : "", s_aw_hear[i][0], s_aw_hear[i][1],
+               s_aw_hear[i][2], s_aw_hear[i][3], s_aw_hear[i][4], s_aw_hear[i][5]);
+    printf("\n");
 }
 
 // Send unicast message by MAC string

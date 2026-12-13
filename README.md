@@ -1,6 +1,6 @@
 # AetherOS
 
-> **Branch `paper_demo`:** multi-board AetherWire demo (test-only build). See [`demo/README.md`](demo/README.md) for the setup, board MAC addresses, credentials and how to run everything. The code measured for the paper is on `main`.
+> **Branch `paper_demo`:** multi-board AetherWire demo (test-only build). See [`demo/README.md`](demo/README.md) for the setup, board MAC addresses, credentials and how to run everything, and [`paper/`](paper/) for the camera-ready paper. The code measured for the paper is on `main`.
 
 Firmware and benchmark code for the demo paper *AetherOS: Reboot-Free Python and C
 with Per-Run Limits on Live Microcontroller Nodes*, COMSNETS 2027 (demo track).

@@ -1,0 +1,523 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+% COMSNETS 2027 Posters & Demos, camera-ready. Limit: 4 pages of technical content plus 1 page of references.
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{pifont}
+\usepackage{colortbl}% grey row in the tables
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,decorations.pathreplacing}
+\newcommand{\yes}{\ding{51}}
+\newcommand{\no}{\textcolor{black!45}{\ding{55}}}
+\newcommand{\half}{\ding{119}}
+\newcommand{\rot}[1]{\rotatebox{90}{#1}}
+
+% System name in one place.
+\newcommand{\sysname}{AetherOS}
+\begin{document}
+
+\title{\sysname{}: Reboot-Free Python and C with\\Per-Run Limits on Live Microcontroller Nodes}
+
+\author{\IEEEauthorblockN{Ojas Gupta}
+\IEEEauthorblockA{\textit{Indian Institute of Technology Gandhinagar}\\
+Gandhinagar, India\\
+ojasgupta@iitgn.ac.in}
+\and
+\IEEEauthorblockN{Nipun Batra}
+\IEEEauthorblockA{\textit{IIT Gandhinagar}\\
+Gandhinagar, India}
+\and
+\IEEEauthorblockN{Gautam Gupta and Gulprit Singh}
+\IEEEauthorblockA{\textit{Reliance Industries Limited}\\
+India}}
+
+\maketitle
+
+\begin{abstract}
+Wi-Fi microcontrollers such as the ESP32 run control logic in buildings, farms
+and laboratories.
+That logic keeps changing as use cases change.
+With a conventional embedded operating system, every change means a rebuild and
+a reboot, and the node is down for nearly a minute.
+Systems that change logic at run time still compile new code on another
+computer.
+Scripting runtimes such as MicroPython offer one language and no limits on a
+program.
+We built \sysname{}. Its nodes take new logic as source code in Python, a subset
+of C89 or a small domain-specific language, with no compiler and no reboot.
+Each program runs with its own heap, a time budget and checked hardware access.
+We compare it with native C, stock MicroPython and the wasm3 WebAssembly
+interpreter on one ESP32, inject faults and relay rules across ten boards over
+\mbox{ESP-NOW}.
+A rule change takes 0.14\,s, close to stock MicroPython and far below a native
+rebuild's 48.7\,s.
+The node survived all eight injected fault types.
+Python operations run 17 to 165 times slower than native C.
+Attendees edit rules live, watch pins change in a browser and try to break the
+node.
+\end{abstract}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >=Stealth,
+  st/.style={draw=black!55, fill=gray!12, rounded corners=2pt, align=center, inner sep=2.5pt, minimum height=0.78cm},
+  src/.style={draw=blue!65!black, fill=blue!12, rounded corners=2pt, align=center, inner sep=2.5pt, minimum height=0.78cm},
+  ok/.style={draw=green!45!black, fill=green!10, rounded corners=2pt, align=center, inner sep=2.5pt, minimum height=0.78cm},
+  off/.style={draw=red!60!black, fill=red!8, rounded corners=2pt, align=center, inner sep=2.5pt, minimum height=0.78cm},
+  lane/.style={font=\footnotesize\bfseries, align=right, anchor=east}]
+\node[lane] at (-0.25,0) {Native C\\[-1pt]\normalfont(fastest path)};
+\node[st, minimum width=2.5cm] (e1) at (1.35,0) {Edit C code\\on a laptop};
+\node[st, minimum width=2.7cm, right=0.45cm of e1] (b1) {Rebuild firmware\\43.8\,s};
+\node[off, minimum width=4.1cm, right=0.45cm of b1] (f1) {Flash 168\,kB image, reboot\\4.2\,s};
+\node[ok, minimum width=2.4cm, right=1.2cm of f1] (n1) {New logic\\after \textbf{48.7\,s}};
+\foreach \a/\b in {e1/b1,b1/f1,f1/n1} \draw[->, thick, black!60] (\a) -- (\b);
+\draw[decorate, decoration={brace, mirror, amplitude=4pt}, red!60!black, thick]
+  ([yshift=-3pt]f1.south west) -- ([yshift=-3pt]f1.south east)
+  node[midway, below=4pt, xshift=-0.35cm, font=\scriptsize, text=red!60!black] {node offline, and a toolchain for every change};
+\node[lane] at (-0.25,-1.5) {\sysname{}};
+\node[src, minimum width=2.5cm] (e2) at (1.35,-1.5) {Edit Python, C\\or DSL in a browser};
+\node[src, minimum width=3.6cm, right=0.45cm of e2] (s2) {Send the source: \textbf{307\,B}\\over USB, or \mbox{ESP-NOW}};
+\node[st, draw=orange!85!black, very thick, dashed, fill=orange!6, minimum width=4.1cm, right=0.45cm of s2] (x2) {Runs inside per-run limits:\\heap $\cdot$ time budget $\cdot$ HW guard};
+\node[ok, minimum width=2.4cm, anchor=east] (n2) at (n1.east |- x2) {New logic\\after \textbf{0.14\,s}};
+\foreach \a/\b in {e2/s2,s2/x2,x2/n2} \draw[->, thick, black!60] (\a) -- (\b);
+\node[below=3pt of x2.south, xshift=-0.35cm, font=\scriptsize, text=green!35!black, align=center] {node keeps running, and a bad program is stopped without a reboot};
+\end{tikzpicture}
+\caption{Changing one rule on a deployed ESP32 (medians). Top: native C rebuilds the code (43.8\,s), flashes the 168\,kB image at 921.6\,kbaud and reboots. The rule takes effect after 48.7\,s, and the node runs no logic meanwhile. Bottom: \sysname{} receives only the rule's source and runs it inside per-run limits. The rule takes effect after 0.14\,s over USB at a slower 115.2\,kbaud, or on other boards after 0.13 to 0.30\,s over \mbox{ESP-NOW}. The node keeps running.}
+\label{fig:hero}
+\end{figure*}
+
+\begin{IEEEkeywords}
+IoT, edge computing, embedded operating systems, \mbox{over-the-air} reprogramming, MicroPython
+\end{IEEEkeywords}
+
+\section{Introduction}
+Wi-Fi microcontrollers such as the ESP32 run control logic in buildings, farms
+and laboratories. This logic changes as thresholds get tuned, sensors added
+and bugs fixed. With an embedded operating system such as
+FreeRTOS~\cite{freertos}, Zephyr~\cite{zephyr} or Contiki-NG~\cite{contiking},
+every change means a rebuild with a toolchain, a new image sent over the network
+and a reboot. Spreading those images efficiently and securely is a research
+problem of its own~\cite{hui2004deluge,hou2008adapcode,hyun2008seluge}. On our
+ESP32, changing one threshold this way took 48.7\,s and sent 168\,kB. The node ran
+no logic until it rebooted.
+
+As shown in Table~\ref{tab:related}, prior work avoids the full reflash but still
+compiles new logic on another computer. SOS~\cite{han2005sos} and
+Contiki~\cite{dunkels2006dynlink} load native modules,
+Mat\'e~\cite{levis2002mate} sends bytecode to a tiny virtual machine,
+t-kernel~\cite{gu2006tkernel} rewrites binaries at load time, and
+Tock~\cite{levy2017tockdemo} isolates compiled Rust applications.
+WARDuino~\cite{gurdeep2019warduino}, TinyContainer~\cite{buil2026tinycontainer},
+treVM~\cite{lavandier2026trevm} and Aerogel~\cite{liu2021aerogel} run
+WebAssembly (Wasm) bytecode, and rBPF~\cite{zandberg2020rbpf},
+Femto-containers~\cite{zandberg2022femto} and PURR~\cite{fort2025purr} run eBPF
+(extended Berkeley Packet Filter), a small virtual machine from the Linux kernel.
+Even the interactive BlueScript~\cite{mochizuki2025bluescript} compiles on a host.
+Scripting runtimes such as MicroPython~\cite{micropython} need no compiler but
+offer one language and no limits on a program.
+
+We wanted nodes that accept new logic as source code in a language the developer
+already knows, and that keep running when that code misbehaves. To our knowledge
+no existing system does both, so we built \sysname{}. Its operating system and
+radio stack stay compiled. Programs arrive as source text in Python, a subset of
+C89 or Aether, a small domain-specific language (DSL) for control rules. They run
+on interpreters inside the firmware, and each run is limited in time, memory and
+hardware access. Programs therefore run at interpreter speed, and their isolation
+is in software only (Section~\ref{sec:lim}).
+
+With reference to Fig.~\ref{fig:hero}, a rule change on \sysname{} takes 0.14\,s
+instead of 48.7\,s. Stock MicroPython takes a similar 0.11\,s, so \sysname{}'s
+gain over it is several languages and per-run limits (Section~\ref{sec:results}).
+At the demo (Section~\ref{sec:demo}), attendees reprogram boards and try to break
+one. The code, the demo build and a one-command benchmark are at
+\url{https://github.com/sustainability-lab/AetherOS}.
+
+\begin{table}[t]
+\caption{Properties of Systems That Change Microcontroller Logic, Rated From Each System's Own Paper}
+\label{tab:related}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l ccccc cc@{}}
+\toprule
+ & \multicolumn{5}{c}{\sysname{}'s goals} & \multicolumn{2}{c}{Its costs} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-8}
+System & \rot{No reboot} & \rot{No host compiler} & \rot{Several languages} & \rot{Bounded runs} & \rot{Guarded HW} & \rot{Native speed} & \rot{HW isolation} \\
+\midrule
+Native RTOS + reflash~\cite{freertos,zephyr,contiking} & \no & \no & \no & \no & \no & \yes & \half \\
+SOS~\cite{han2005sos}                      & \yes & \no & \no & \half & \no & \yes & \no \\
+Contiki dyn.\ linking~\cite{dunkels2006dynlink} & \yes & \no & \no & \no & \no & \yes & \no \\
+Mat\'e~\cite{levis2002mate}                & \yes & \no & \no & \half & \half & \no & \no \\
+t-kernel~\cite{gu2006tkernel}              & -- & \no & \no & \yes & -- & \half & \no \\
+Tock~\cite{levy2017tockdemo}               & -- & \no & \yes & \yes & \yes & \yes & \yes \\
+WARDuino~\cite{gurdeep2019warduino}        & \yes & \no & \yes & \half & -- & \half & \no \\
+rBPF, Femto-cont.~\cite{zandberg2020rbpf,zandberg2022femto} & \yes & \no & \yes & \yes & \half & \half & \no \\
+TinyContainer~\cite{buil2026tinycontainer} & \yes & \no & \yes & \yes & \yes & \half & -- \\
+Aerogel~\cite{liu2021aerogel}             & -- & \no & \yes & \yes & \yes & \half & -- \\
+MicroPython~\cite{micropython}             & \yes & \yes & \no & \no & \no & \no & \no \\
+\rowcolor{black!7}
+\textbf{\sysname{} (this demo)}            & \yes & \yes & \yes & \yes & \yes & \no & \no \\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\raggedright\footnotesize \yes\ yes, \half\ partly, \no\ no, -- not stated. Columns: \sysname{}'s goals and costs.}
+\end{table}
+
+\section{How \sysname{} Works}
+As evident from Fig.~\ref{fig:arch}, an \sysname{} node runs one firmware image,
+flashed once (1.57\,MiB in our build). It holds the FreeRTOS kernel, the Wi-Fi and
+\mbox{ESP-NOW} stack, the drivers and three interpreters. New logic arrives as a few
+hundred bytes of source and never touches the image.
+
+\textit{How a program reaches the node.} Programs come from the browser-based
+editor (IDE) that the node serves on its own Wi-Fi access point, an HTTP
+interface, the USB console, telnet, or another node. Between nodes, programs go
+over AetherWire, our layer on Espressif's \mbox{ESP-NOW} protocol for direct
+board-to-board frames. Each frame holds up to 200\,B of payload plus a 13\,B
+header and a 2\,B checksum. Each update carries a counter that only grows and an
+HMAC-SHA-256 tag under a fleet-wide key. Receivers can drop forged and replayed
+updates, and they keep their counters in flash across reboots. Broadcasts are not
+retransmitted, so a receiver that misses a frame drops the update after 3\,s.
+
+\textit{How the node runs it.} A dispatcher hands each program, by its language
+field, to MicroPython (compiled into the firmware as a library), to
+PicoC~\cite{picoc}, a small interpreter for C89 without function pointers, or to
+our Aether interpreter. Programs run to completion, one at a time, while the radio
+and other services keep running. For periodic rules, a built-in scheduler reruns
+an Aether rule every 50\,ms or more. It waits while another program runs. A
+Python or C program can loop with sleeps, but it ends at its budget. Only Aether
+rules can run indefinitely.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[font=\scriptsize, >=Stealth,
+    fw/.style={draw=black!55, fill=gray!14, rounded corners=1.5pt, align=center, inner sep=2pt},
+    src/.style={draw=blue!65!black, fill=blue!13, rounded corners=1.5pt, align=center, inner sep=2pt, font=\scriptsize\ttfamily},
+    host/.style={draw=black!70, fill=white, rounded corners=2pt, align=center, inner sep=2.5pt},
+    netarr/.style={->, thick, blue!65!black},
+    backarr/.style={->, thick, black!55, dashed}]
+  \node[host, minimum width=8.4cm, minimum height=0.55cm] (lap) at (4.2,-0.4)
+    {Laptop or peer node: browser IDE + live pin map $\cdot$ HTTP $\cdot$ console $\cdot$ AetherWire};
+  \draw[black!70, rounded corners=3pt] (0,-1.15) rectangle (8.4,-5.45);
+  \node[anchor=north west, inner sep=2pt] at (0,-1.15) {\textbf{ESP32 node}\ \textcolor{black!60}{(firmware flashed once, 1.57\,MiB)}};
+  \draw[netarr] (5.4,-0.68) -- node[pos=0.25, left, text=blue!65!black] {rule as source text} (5.4,-1.79);
+  \draw[backarr] (7.8,-4.3) -- (8.12,-4.3) -- node[pos=0.77, left, text=black!60] {pin state} (8.12,-0.68);
+  \node[fw, minimum width=7.6cm, minimum height=0.42cm] (disp) at (4.0,-2.0) {Dispatcher: route each run by its \texttt{lang} field};
+  \foreach \x/\p/\r [count=\i] in {1.35/rule.py/MicroPython, 4.0/rule.c/PicoC (C89), 6.65/rule.ae/Aether interp.} {
+    \node[src, minimum width=2.2cm, minimum height=0.36cm] (p\i) at (\x,-2.72) {\p};
+    \node[fw, minimum width=2.2cm, minimum height=0.36cm, below=0pt of p\i] (r\i) {\r};
+    \draw[->, black!55] (\x,-2.21) -- (p\i.north);
+  }
+  \draw[orange!85!black, very thick, dashed, rounded corners=2pt] (0.15,-2.42) rectangle (7.85,-3.68);
+  \node[text=orange!70!black, inner sep=1pt] at (4.0,-3.45)
+    {each run: own heap $\cdot$ time budget $\cdot$ stack limit $\cdot$ pointer/MMIO guard};
+  \node[fw, minimum width=7.6cm, minimum height=0.42cm] (bind) at (4.0,-4.3) {Shared bindings: GPIO $\cdot$ guarded MMIO $\cdot$ time $\cdot$ pin blueprint};
+  \node[fw, minimum width=7.6cm, minimum height=0.42cm] (os) at (4.0,-4.92) {FreeRTOS kernel $\cdot$ Wi-Fi/\mbox{ESP-NOW} stack $\cdot$ HAL};
+  \foreach \x in {1.35,4.0,6.65} \draw[->, black!55] (\x,-3.68) -- (\x,-4.09);
+  \begin{scope}[shift={(0.3,-5.8)}]
+    \fill[blue!13, draw=blue!65!black] (0,-0.08) rectangle (0.25,0.08); \node[right] at (0.25,0) {sent per change};
+    \fill[gray!14, draw=black!55] (2.25,-0.08) rectangle (2.5,0.08); \node[right] at (2.5,0) {compiled once};
+    \draw[orange!85!black, very thick, dashed] (4.4,-0.08) rectangle (4.65,0.08); \node[right] at (4.65,0) {enforced on every run};
+  \end{scope}
+  \end{tikzpicture}
+  \caption{Inside one \sysname{} node. To change its logic, a laptop or another node sends only the program's source (the file names in typewriter type), a few hundred bytes. Everything else is in one 1.57\,MiB firmware image flashed once: a dispatcher that picks the interpreter by language, three interpreters, shared hardware bindings, FreeRTOS and the radio stack. Each run executes inside its own limits (dashed box): a private heap, a time budget, a stack limit and a pointer and register guard. Pin changes stream back to the browser.}
+\label{fig:arch}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\newcommand{\sbshot}[1]{\includegraphics[scale=0.30]{#1}}%
+\begin{minipage}[t]{0.31\textwidth}\vspace{0pt}\centering
+  \sbshot{sb_a_rule.png}\\[2pt]
+  {\footnotesize (a) Write a rule (only its source is sent)}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.26\textwidth}\vspace{0pt}\centering
+  \begin{tabular}{@{}c@{\hspace{4pt}}c@{}}
+  \sbshot{sb_b_before_c.png} & \sbshot{sb_b_after_c.png}\\[-1pt]
+  {\scriptsize before: \texttt{26.5}} & {\scriptsize after: \texttt{31.5}}
+  \end{tabular}\\[2pt]
+  {\footnotesize (b) GPIO4 follows the rule}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.41\textwidth}\vspace{0pt}\centering
+  \sbshot{sb_c_code.png}\\[2pt]
+  \sbshot{sb_c_out.png}\\[2pt]
+  {\footnotesize (c) Try to break it: stopped, not rebooted}
+\end{minipage}
+\caption{The demonstration, cropped from browser-IDE screenshots. (a) A threshold rule; only its source is sent. (b) GPIO4 in the live pin map, LOW with \texttt{temp = 26.5} and HIGH after the rule is rerun with \texttt{temp = 31.5}, a value typed into the rule, not a sensor reading. (c) An infinite loop stopped at its 30\,s budget (30.000\,s on the device clock), and the node stays online.}
+\label{fig:booth}
+\end{figure*}
+
+\textit{How a bad program is kept in check.} Every run starts inside four limits
+(the dashed box in Fig.~\ref{fig:arch}). It gets its own heap, 32\,KiB for Python
+and 56\,KiB for C (a 40\,KiB arena and a 16\,KiB stack). The heap is borrowed and
+returned, and a run is refused if that memory is not free. Its time budget, 30\,s
+by default, is set at build time. The interpreters check the clock every 256
+backward jumps or returns (MicroPython) or every 64 steps (C and Aether). When
+the budget runs out, they unwind out of the program, even inside a Python
+\texttt{try/except}. One long built-in call still finishes first. A stack limit
+stops runaway recursion. A C pointer, even one passed to \texttt{memcpy}, must
+point into the run's memory or an allow-listed register. MicroPython lacks
+\texttt{machine}, \texttt{uctypes}, native emitters and inline assembly.
+
+\textit{How programs see the hardware.} All three languages share bindings for the
+general-purpose I/O (GPIO) pins, guarded peripheral registers and time. Each pin
+change also updates a live \emph{pin blueprint} that the IDE draws as a pin map
+(Fig.~\ref{fig:booth}b).
+
+\section{Evaluation}\label{sec:results}
+\textit{Strategy.} We measured compatibility, fault containment, the cost of a
+change and of a run, and rule delivery, on four ESP32-D0WD-V3 boards (revision
+3.1), and rule relaying on ten. A laptop drove \sysname{} over USB at 115.2\,kbaud.
+As baselines we reflashed the same board with native C (an ESP-IDF 5.5.3
+application built with PlatformIO), the official stock MicroPython v1.29.0 image,
+and wasm3 v0.5.0 running the same programs compiled from AssemblyScript. The
+builds differ. \sysname{} and native C run the CPU at 160\,MHz with ESP-IDF's
+default \texttt{-Og}. wasm3 runs at 240\,MHz with its core at \texttt{-O3}.
+Compute-bound code gains at most the clock ratio, 1.5 times, from the faster
+clock; we did not separate the effect of \texttt{-O3}. The stock image's clock
+and flags were not recorded. Values were read from the device and outputs
+checked. Times are medians of 20 runs unless stated. Memory is in KiB or MiB,
+and data sent in kB.
+
+\begin{table}[t]
+\caption{Compatibility and Fault Containment on One ESP32}
+\label{tab:conf}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l rrr@{}}
+\toprule
+Check (passed / total) & \sysname{} & Stock MicroPy. & Native C \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Compatibility}} \\
+\quad MicroPython test suite (\texttt{basics})  & 492/541 & 508/541 & -- \\
+\quad PicoC test suite                          & 56/62 & --   & -- \\
+\quad Aether language tests                     & 7/7  & --   & -- \\
+\addlinespace[3pt]
+\multicolumn{4}{@{}l}{\emph{Fault containment}} \\
+\quad Fault types survived$^{a}$                & 8/8 & 5/8 & 3/8 \\
+\quad Fuzzed programs, no reboot                & 200/200 & 200/200 & -- \\
+\quad Escape attempts blocked$^{b}$             & 5/5 & 1/5 & -- \\
+\quad Reboots in a 2-hour soak$^{c}$            & 0 & -- & -- \\
+\quad Lowest free heap in the soak (B)         & 8\,748 & -- & -- \\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\raggedright\footnotesize -- not applicable or not run (stock MicroPython has no C or Aether interpreter). $^{a}$10 consistent runs each; \sysname{}'s 15 programs (6 Python, 7 C, 2 Aether): 150/150. $^{b}$Five Python attempts; 13/13 with C and DSL. $^{c}$27{,}902 actions: 70\% updates, 20\% faults, 10\% fuzzed.}
+\end{table}
+
+\textit{Compatibility.} \sysname{} passes 16 fewer MicroPython tests than stock
+(Table~\ref{tab:conf}). Of the 26 that pass only on stock, 15 skip themselves
+because optional modules such as \texttt{io} are not built in. Eight exceed the
+2.5\,KiB output cap, and 3 behave differently. Ten pass only on \sysname{}, whose
+MicroPython is newer (1.30 preview). Of PicoC's own tests, two fail because
+there is no file system and four on interpreter quirks (\texttt{sizeof},
+\texttt{typedef}, untyped variables and program arguments). The seven Aether
+tests cover the language's syntax, channels, hashing and the pin blueprint.
+
+\textit{Fault containment.} We injected eight fault types into all three systems:
+an infinite loop, runaway recursion, a NULL dereference, a wild pointer write, a
+protected register write, division by zero, memory exhaustion and a
+100{,}000-line output flood. Each type ran ten times, always with the same
+outcome. A node survived if it neither rebooted nor hung and then ran the next
+program correctly. Native C cannot load a program, so it must answer a ping
+within 3\,s. \sysname{} survived all eight types. Stock MicroPython hung on the
+infinite loop and the flood and rebooted on the NULL dereference. Native C hung
+on the same two and rebooted on recursion, the NULL dereference and division by
+zero. The register fault differs. On \sysname{} it targets an eFuse, and on the
+baselines the RTC register at \texttt{0x3FF480B0}. Stock MicroPython let that
+write through, and \sysname{} blocked it from all three languages in the escape
+tests. Infinite loops stopped at 30.02 to 30.04\,s on the host clock. Over a
+two-hour soak of 27{,}902 actions, the free heap read 72{,}832\,B at both ends and
+never fell below 8{,}748\,B. Two updates failed, with no reboot. Python escapes
+fail by construction, as their modules are compiled out. The C pointer
+guard and the guarded bindings blocked all eight C and DSL attempts.
+Fuzzing (110 Python and 90 C mutated programs on \sysname{}, 200 Python on
+stock) caused no reboot.
+
+\begin{table}[t]
+\caption{Cost of Changing Logic and of Running It}
+\label{tab:sameboard}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l rr r r r@{}}
+\toprule
+ & \multicolumn{2}{c}{\sysname{}} & Native & Stock & Wasm \\
+\cmidrule(lr){2-3}
+Measure & Python & C & C & MicroPy. & wasm3$^{c}$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{One logic change, over USB serial}} \\
+\quad Update time (s)       & 0.14 & 0.15 & 48.7\rlap{$^{a}$} & 0.06/0.11$^{d}$ & 6.0 \\
+\quad Data sent (B)         & 307  & 369  & 167\,600 & 296 & 4\,577 \\[2pt]
+\multicolumn{6}{@{}l}{\emph{Running the logic, timed on-chip ($\mu$s)}} \\
+\quad Loop iteration$^{b}$  & 12.3 & 115  & 0.075 & 10.7 & 1.03 \\
+\quad Control rule, one run & 821  & 745  & 5     & 575  & 11 \\
+\quad GPIO write            & 5.2  & 102  & 0.31  & 1.6  & 1.0 \\[2pt]
+\multicolumn{6}{@{}l}{\emph{Over \mbox{ESP-NOW}, board to board}} \\
+\quad Bytes on air (B)      & 212  & 279  & \emph{180\,170}\rlap{$^{\dagger}$} & -- & -- \\
+\quad Rule runs on 2nd board (s) & 0.29 & 0.30 & -- & -- & -- \\
+\quad Rule runs on 3 boards (s) & 0.13 & 0.14 & -- & -- & -- \\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\raggedright\footnotesize Medians of $n{=}20$ (wasm3 loop 19, native C 5, ESP-NOW 10); -- not run. $^{a}$Range 47.2--56.7\,s. $^{b}$5{,}000 additions; native C sums into a \texttt{volatile}. $^{c}$240\,MHz; 2.3\,kB module sent hex-encoded. $^{d}$Two clusters. $^{\dagger}$Computed.}
+\end{table}
+
+\textit{Cost.} As mentioned in Table~\ref{tab:sameboard}, a rule change over USB
+took 0.14\,s on \sysname{} (133 to 159\,ms) and 0.11\,s on stock MicroPython.
+Stock's runs formed two clusters, near 60\,ms (6 runs) and 110 to 126\,ms (14
+runs). Both are host-clock times from the first byte sent to the program's output
+for the eight-value rule (286\,B of Python, 307\,B with the command). \sysname{}'s
+harness waits at least 95\,ms for a quiet line and paced input, stock's 20\,ms, so
+we do not rank the two. Native C needed 48.7\,s after a threshold constant
+changed. This is an upper bound for one recompiled file, since our harness
+rewrote the build files and forced a CMake reconfigure. wasm3 needed 6.0\,s,
+5.55\,s of it compiling on the laptop. On-chip times exclude parsing. The rule's
+window covers building the eight-value list, averaging, comparing and writing the
+pin. \sysname{}'s times varied by under 3\%. Its Python took 12.3\,$\mu$s per loop
+iteration against 0.075\,$\mu$s in native C. Against stock MicroPython,
+\sysname{}'s MicroPython was 15\% slower on the loop, 43\% slower on the rule and
+3.2 times slower on a GPIO write. The budget checks, the pin-blueprint update,
+the newer version and the different build all add to it, and we did not
+separate them. The runtimes add 144\,KiB (MicroPython) and 59\,KiB (PicoC) of
+flash and 2.4\,KiB of static RAM. A C run borrows 56\,KiB of the 71.1\,KiB free.
+
+\textit{Delivery.} A 154\,B Python rule fit in one \mbox{ESP-NOW} frame. With 11\,B of
+file name, a 32\,B trailer (sender, destination, counter and a 16\,B HMAC tag), the
+13\,B header and the checksum, it took 212\,B on air. The C and Aether rules took
+two frames (279 and 232\,B). The native image would need 838 frames
+(180{,}170\,B). We timed each push on the host until the receiver printed its
+output, including the sender's USB acknowledgement (111 to 130\,ms). Of 50
+pushes per run (ten per language, five per larger size), 49 of 50 reached a
+single receiver, and 99 of 100 reached every one of two or three. The rule ran
+132 to 303\,ms after the push, by configuration. One board took about 290\,ms as
+the only receiver but about 136\,ms alongside others, for a reason not yet found. A 1{,}794\,B rule took 10 frames (1{,}992\,B on air) and
+ran 477\,ms after the push to three receivers. A receiver busy with a script kept
+a 6.4 to 6.5\,ms \mbox{ESP-NOW} round trip, as when idle. Over Wi-Fi, a script update
+never took the node offline (a 10\,Hz probe missed none of 52 polls). A reboot
+cut it off for 24.5\,s.
+
+\begin{table}[t]
+\caption{Relaying a Signed Rule Across Ten Boards (Nine Hops)}
+\label{tab:relay}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+Push & Frames per hop & Delivered & Median (ms) \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{First board to last, one push at a time}} \\
+\quad 40\,B rule      & 1  & 10/10 & 119 \\
+\quad 800\,B          & 5  & 10/10 & 310 \\
+\quad 1{,}900\,B      & 10 & 10/10 & 630 \\
+\addlinespace[2pt]
+\multicolumn{4}{@{}l}{\emph{Last board to first}} \\
+\quad 40\,B / 900\,B  & 1 / 5 & 20/20 & 119 / 369 \\
+\addlinespace[2pt]
+\multicolumn{4}{@{}l}{\emph{Back to back, 40\,B each}} \\
+\quad 50 pushes in 3\,s          & 1 & 50/50 & 526 \\
+\quad 30 pushes, one per 20\,ms   & 1 & 30/30 & 820 \\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\raggedright\footnotesize Host clock, from the push command at the first board to the last board's arrival message, including USB serial at both ends. 400, 1{,}200 and 1{,}600\,B: also 10/10. One-hop round trip: 6.9\,ms.}
+\end{table}
+
+\textit{Extended results: ten boards, nine hops.} After review we added a relay
+to AetherWire and tested it on ten ESP32-D0WD-V3 boards in a line, eight on USB
+chargers. Each board accepts frames only from its two neighbours, so a rule reaches
+the far end only through eight relays. A relay forwards the signed update unchanged
+with its hop limit lowered, so every board checks the original tag and counter. Each
+fragment goes to the next board as \mbox{ESP-NOW} unicast with a link-layer
+acknowledgement and up to three retries. The relay forwards first and stores and
+runs only the newest rule of a burst. Every push arrived after nine hops, in both
+directions (Table~\ref{tab:relay}): about 13\,ms per hop for one frame, plus about
+6\,ms per hop for each further frame. Bursts lost none, though pushes queued at each
+hop. A first version, with unacknowledged broadcasts and storing before forwarding,
+delivered 7 to 10 of 10 large pushes over five hops and 3 of 50 in a burst. This
+build, on the repository's \texttt{paper\_demo} branch, disables the brownout reset,
+as several boards reset at Wi-Fi start-up on shared USB power.
+
+\textit{Inference.} Skipping the rebuild, flash and reboot makes \sysname{}'s
+Python updates over 300 times faster and 500 times smaller than native ones.
+Each Python operation runs 17 to 165 times slower (PicoC up to 1{,}500 times).
+wasm3, at a higher clock, runs logic 5 to 75 times faster than \sysname{}'s
+MicroPython, but needs a compiler for every change. Against stock MicroPython,
+\sysname{} updates in a similar time, runs 15 to 43\% slower, and turns hangs and
+reboots into errors. \textit{Takeaway:} \sysname{} suits control logic that
+changes often and decides in a millisecond. It gives up speed for sub-second
+updates and a node that survives bad code.
+
+\section{The Demonstration}\label{sec:demo}
+We bring two ESP32 boards with an LED and a laptop with the browser IDE and the
+ESP-IDF toolchain. The boards host their own Wi-Fi access point. The screen shows
+the editor, the output pane and the live pin map. In a visit of a few minutes,
+attendees write a threshold rule in Python, C or Aether and watch the LED and pin
+map follow it (Fig.~\ref{fig:booth}). Then they try to break the node with an
+infinite loop, a NULL dereference, a division by zero or a register write. The
+booth firmware uses a 3\,s budget, so a stuck loop ends quickly. Finally, they time
+an edit against a native rebuild and push their rule to the second board over
+\mbox{ESP-NOW} (212\,B against 168\,kB for an image). On a crowded 2.4\,GHz floor,
+counters show lost pushes. Attendees then push again or use USB.
+
+\textit{Requirements.} A table, a power strip and a poster easel.
+
+\section{Limitations and Future Work}\label{sec:lim}
+\begin{list}{$\bullet$}{\setlength{\leftmargin}{0.9em}\setlength{\labelwidth}{0.6em}\setlength{\labelsep}{0.3em}\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}}
+\item \textit{Trust and isolation.} Anyone with the fleet key or a console
+password can update a node. One leaked key exposes the fleet. Forged and replayed
+frames were tested only in host unit tests. The limits stop buggy code but not an
+attacker exploiting an interpreter bug like those fuzzing found in
+MicroPython~\cite{feng2026fruitfly}. Hardware protection would be the next priority.
+\item \textit{Time budget.} A long built-in call runs to completion (a 7\,s
+power gave a watchdog warning but no reboot). The worst case is yet to be measured.
+\item \textit{Workloads.} We timed one rule. Only Aether rules repeat past the
+budget. Sensor reads and filters are next.
+\item \textit{Memory.} PicoC lacks function pointers, a C run borrows 56\,KiB, and
+the image fills 93\% of its partition.
+\item \textit{Not yet measured.} Energy, a full \mbox{over-the-air} firmware
+update, Wi-Fi station mode, the baselines at one common clock and optimisation
+level, and fleets beyond a ten-board line, such as meshes with several routes.
+\end{list}
+
+\section{Conclusion}
+\sysname{} lets a deployed microcontroller take new logic in Python, a subset of
+C89 or a small DSL in a fraction of a second. Each run has its own heap, time
+budget and hardware guard. A fleet can be retuned by radio without a toolchain,
+and with per-hop acknowledgements a rule crossed ten boards without loss. Larger
+fleets with several routes are next.
+
+\begin{thebibliography}{22}
+\bibitem{freertos} R.~Barry, \emph{Mastering the FreeRTOS Real Time Kernel}. Real Time Engineers Ltd., 2016.
+\bibitem{zephyr} The Zephyr Project, ``Zephyr RTOS,'' Linux Foundation. [Online]. Available: \url{https://www.zephyrproject.org}
+\bibitem{contiking} G.~Oikonomou, S.~Duquennoy, A.~Elsts, J.~Eriksson, Y.~Tanaka, and N.~Tsiftes, ``The Contiki-NG open source operating system for next generation IoT devices,'' \emph{SoftwareX}, vol.~18, Art.~no.~101089, 2022.
+\bibitem{hui2004deluge} J.~W. Hui and D.~Culler, ``The dynamic behavior of a data dissemination protocol for network programming at scale,'' in \emph{Proc. ACM SenSys}, 2004, pp.~81--94.
+\bibitem{hou2008adapcode} I.-H. Hou, Y.-E. Tsai, T.~F. Abdelzaher, and I.~Gupta, ``AdapCode: Adaptive network coding for code updates in wireless sensor networks,'' in \emph{Proc. IEEE INFOCOM}, 2008, pp.~1517--1525.
+\bibitem{hyun2008seluge} S.~Hyun, P.~Ning, A.~Liu, and W.~Du, ``Seluge: Secure and DoS-resistant code dissemination in wireless sensor networks,'' in \emph{Proc. IPSN}, 2008, pp.~445--456.
+\bibitem{mochizuki2025bluescript} F.~Mochizuki, T.~Yamazaki, and S.~Chiba, ``BlueScript: A disaggregated virtual machine for microcontrollers,'' \emph{The Art, Science, and Engineering of Programming}, vol.~10, no.~3, Art.~21, 2025.
+\bibitem{han2005sos} C.-C. Han, R.~Kumar, R.~Shea, E.~Kohler, and M.~Srivastava, ``A dynamic operating system for sensor nodes,'' in \emph{Proc. ACM MobiSys}, 2005, pp.~163--176.
+\bibitem{dunkels2006dynlink} A.~Dunkels, N.~Finne, J.~Eriksson, and T.~Voigt, ``Run-time dynamic linking for reprogramming wireless sensor networks,'' in \emph{Proc. ACM SenSys}, 2006, pp.~15--28.
+\bibitem{levis2002mate} P.~Levis and D.~Culler, ``Mat\'e: A tiny virtual machine for sensor networks,'' in \emph{Proc. ACM ASPLOS}, 2002, pp.~85--95.
+\bibitem{gu2006tkernel} L.~Gu and J.~A. Stankovic, ``t-kernel: Providing reliable OS support to wireless sensor networks,'' in \emph{Proc. ACM SenSys}, 2006, pp.~1--14.
+\bibitem{levy2017tockdemo} A.~Levy, B.~Campbell, B.~Ghena, D.~B. Giffin, P.~Pannuto, P.~Dutta, and P.~Levis, ``Multiprogramming a 64\,kB computer safely and efficiently,'' in \emph{Proc. ACM SOSP}, 2017, pp.~234--251.
+\bibitem{gurdeep2019warduino} R.~Gurdeep~Singh and C.~Scholliers, ``WARDuino: A dynamic WebAssembly virtual machine for programming microcontrollers,'' in \emph{Proc. ACM MPLR}, 2019, pp.~27--36.
+\bibitem{buil2026tinycontainer} B.~Buil, C.~Gaber, S.~Legouix, E.~Baccelli, and S.~Bouzefrane, ``TinyContainer: Container runtime middleware enabling multi-tenant microcontrollers with built-in security,'' in \emph{Proc. ACM WiSec}, 2026, pp.~217--226.
+\bibitem{lavandier2026trevm} A.~Lavandier, B.~Buil, C.~Gaber, and E.~Baccelli, ``treVM: Tiny Rust embedded virtual machines with WASM on variable resource-constrained hardware,'' in \emph{Proc. IEEE DCOSS-IoT}, 2026.
+\bibitem{liu2021aerogel} R.~Liu, L.~Garcia, and M.~B. Srivastava, ``Aerogel: Lightweight access control framework for WebAssembly-based bare-metal IoT devices,'' in \emph{Proc. IEEE/ACM SEC}, 2021, pp.~94--105.
+\bibitem{zandberg2020rbpf} K.~Zandberg and E.~Baccelli, ``Minimal virtual machines on IoT microcontrollers: The case of Berkeley packet filters with rBPF,'' in \emph{Proc. IFIP/IEEE PEMWN}, 2020.
+\bibitem{zandberg2022femto} K.~Zandberg, E.~Baccelli, S.~Yuan, F.~Besson, and J.-P. Talpin, ``Femto-containers: Lightweight virtualization and fault isolation for small software functions on low-power IoT microcontrollers,'' in \emph{Proc. ACM/IFIP Middleware}, 2022, pp.~161--173.
+\bibitem{fort2025purr} F.~Fort, H.~Forraz, K.~Zandberg, G.~Grimaud, and E.~Baccelli, ``Microcontroller software continuous deployment: Secure partial update realms for RIOT (PURR),'' in \emph{Proc. IEEE DCOSS-IoT}, 2025, pp.~236--240.
+\bibitem{micropython} D.~P. George \emph{et al.}, ``MicroPython.'' [Online]. Available: \url{https://micropython.org}
+\bibitem{feng2026fruitfly} K.~Feng, H.~Wang, J.~Singer, and Z.~Wang, ``Interpreter memory safety via differential fuzzing with a CHERI on top,'' in \emph{Proc. ACM ISMM}, 2026, pp.~25--39.
+\bibitem{picoc} Z.~Saleeba and J.~Poirier, ``PicoC: a very small C interpreter.'' [Online]. Available: \url{https://github.com/jpoirier/picoc}
+\end{thebibliography}
+
+\end{document}

@@ -1,6 +1,6 @@
 # paper_demo: multi-board AetherWire demo
 
-![How a push flows through the 8-board chain](chain_flow.svg)
+![How a push flows through the 10-board chain](chain_flow.svg)
 
 This branch is the demo setup used after the paper: a chain of ESP32 boards that relays
 signed script pushes over AetherWire (ESP-NOW), plus board-to-board Wi-Fi tests. It is a
@@ -36,8 +36,10 @@ sends ESP-NOW from the SoftAP interface, whose MAC is base + 1. Current chain (1
 | 9 (last end) | f4:65:0b:54:9d:c8 | f4:65:0b:54:9d:c9 | laptop USB |
 
 The chain order is in [`chain.json`](chain.json). Spares (flashed, not in the chain):
-`20:50:0d:77:5f:b4` and `70:4b:ca:03:4a:68`. The diagram above shows 8 boards; the flow is
-the same for any length up to 13 boards (hop limit 12).
+`20:50:0d:77:5f:b4` and `70:4b:ca:03:4a:68`. Chains of up to 13 boards work (hop limit 12).
+
+These results are the *Extended results* (Table IV) of the camera-ready paper in
+[`../paper/`](../paper/).
 
 ## What this build changes (vs `main`)
 

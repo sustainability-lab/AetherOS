@@ -1,0 +1,136 @@
+{
+ "ping": {
+  "first->next": null,
+  "last->previous": {
+   "sent": 100,
+   "recv": 100,
+   "min_ms": 6.143,
+   "p50_ms": 6.743,
+   "p95_ms": 11.675,
+   "max_ms": 22.259
+  }
+ },
+ "sizes_first_to_last": [
+  {
+   "size_B": 40,
+   "frames": 1,
+   "bytes_on_air": 96,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 124.2,
+   "min_ms": 113.3,
+   "max_ms": 134.1
+  },
+  {
+   "size_B": 400,
+   "frames": 3,
+   "bytes_on_air": 487,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 187.1,
+   "min_ms": 181.1,
+   "max_ms": 241.4
+  },
+  {
+   "size_B": 800,
+   "frames": 5,
+   "bytes_on_air": 917,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 312.0,
+   "min_ms": 305.3,
+   "max_ms": 320.0
+  },
+  {
+   "size_B": 1200,
+   "frames": 7,
+   "bytes_on_air": 1348,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 438.4,
+   "min_ms": 435.8,
+   "max_ms": 442.3
+  },
+  {
+   "size_B": 1600,
+   "frames": 9,
+   "bytes_on_air": 1778,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 557.6,
+   "min_ms": 499.8,
+   "max_ms": 572.2
+  },
+  {
+   "size_B": 1900,
+   "frames": 10,
+   "bytes_on_air": 2093,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 621.5,
+   "min_ms": 617.8,
+   "max_ms": 627.7
+  }
+ ],
+ "reverse_last_to_first": [
+  {
+   "size_B": 40,
+   "frames": 1,
+   "bytes_on_air": 96,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 124.6,
+   "min_ms": 116.2,
+   "max_ms": 129.9
+  },
+  {
+   "size_B": 900,
+   "frames": 5,
+   "bytes_on_air": 1017,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 316.6,
+   "min_ms": 302.1,
+   "max_ms": 431.6
+  }
+ ],
+ "burst": {
+  "pushes": 50,
+  "delivered": 32,
+  "send_span_ms": 2932,
+  "hops": [
+   9
+  ],
+  "latency_median_ms": null,
+  "latency_max_ms": null,
+  "last_arrival_after_last_send_ms": 3378
+ },
+ "counters": {
+  "first": [
+   "20",
+   "0",
+   "0"
+  ],
+  "last": [
+   "92",
+   "0",
+   "0"
+  ]
+ }
+}

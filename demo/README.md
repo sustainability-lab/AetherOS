@@ -19,23 +19,25 @@ The scripts use `AETHEROS_PASSWORD` if it is set, otherwise `aether-test-7`.
 ## Boards
 
 All boards are ESP32-D0WD-V3. "Base MAC" is what `esptool read-mac` prints; the radio
-sends ESP-NOW from the SoftAP interface, whose MAC is base + 1.
+sends ESP-NOW from the SoftAP interface, whose MAC is base + 1. Current chain (10 boards,
+9 hops):
 
 | Chain position | Base MAC | Radio (SoftAP) MAC | Power during tests |
 |---|---|---|---|
 | 0 (first end) | 54:9d:ea:b3:71:2c | 54:9d:ea:b3:71:2d | laptop USB |
 | 1 | b4:a6:4a:72:0f:2c | b4:a6:4a:72:0f:2d | charger |
 | 2 | b4:a6:4a:71:d0:2c | b4:a6:4a:71:d0:2d | charger |
-| 3 | b4:a6:4a:71:fd:c4 | b4:a6:4a:71:fd:c5 | charger |
+| 3 | b4:a6:4a:71:fd:c4 | b4:a6:4a:71:fd:c5 | charger (USB in the run below) |
 | 4 | b8:bb:11:2e:a7:38 | b8:bb:11:2e:a7:39 | charger |
-| 5 | 54:9d:ea:b3:72:e0 | 54:9d:ea:b3:72:e1 | charger (laptop in the 6-board runs) |
-| 6 | 20:50:0d:77:5f:b4 | 20:50:0d:77:5f:b5 | charger |
-| 7 (last end) | 70:4b:ca:03:4a:68 | 70:4b:ca:03:4a:69 | laptop USB |
+| 5 | 54:9d:ea:b3:72:e0 | 54:9d:ea:b3:72:e1 | charger |
+| 6 | b4:a6:4a:76:d7:5c | b4:a6:4a:76:d7:5d | charger |
+| 7 | 8c:94:df:f2:ea:5c | 8c:94:df:f2:ea:5d | charger |
+| 8 | b0:3f:d3:52:cf:90 | b0:3f:d3:52:cf:91 | charger |
+| 9 (last end) | f4:65:0b:54:9d:c8 | f4:65:0b:54:9d:c9 | laptop USB |
 
-The chain order is in [`chain.json`](chain.json). Other boards on the bench, not in the
-chain: `b4:a6:4a:76:d7:5c` (unreliable USB connection, would not flash reliably),
-`f4:65:0b:54:9d:c8` and `b0:3f:d3:52:cf:90` (spares; add them to `chain.json` to extend
-the chain).
+The chain order is in [`chain.json`](chain.json). Spares (flashed, not in the chain):
+`20:50:0d:77:5f:b4` and `70:4b:ca:03:4a:68`. The diagram above shows 8 boards; the flow is
+the same for any length up to 13 boards (hop limit 12).
 
 ## What this build changes (vs `main`)
 
@@ -87,7 +89,14 @@ or two at a time (directly into the laptop or a hub with its own power supply):
 python demo/flash_chain.py                   # flash + set the chain position of every board in chain.json
 python demo/flash_chain.py --only 6 7        # only some positions
 python demo/flash_chain.py --configure-only  # rewrite chain settings without flashing
+python demo/assign_chain.py --start 6 --end 9  # new boards get positions 6..9 in plug-in order
 ```
+
+`assign_chain.py` keeps positions below `--start` from `chain.json` and numbers new boards in
+the order you plug them in. A board's link to its next neighbour is written once that
+neighbour is known, so keep board k plugged in until board k+1 is in and the script says k
+can be unplugged. Afterwards run `flash_chain.py --configure-only --only <start-1>` so the
+board before the new ones learns its new neighbour.
 
 The script reads each board's MAC, flashes it, resets it and writes its chain setting. If a
 board does not answer, hold its BOOT button until it starts. After flashing, the two end
@@ -133,10 +142,40 @@ The tester board (on USB) joins each target's `AetherOS_P<k>` network and measur
 gcc -O1 -I src tests/test_aetherwire_host.c -o t_aw && ./t_aw
 ```
 
-## Results so far (6-board chain, positions 0 to 5)
+## Results
 
-These runs were made before the two relay fixes above (worker task and per-hop
-acknowledgement). The current firmware has not been measured yet.
+### 10-board chain, current firmware (9 hops)
+
+Run with `demo/aetherwire_tests.py --a COM9 --b COM8` (position 0 and 9 on USB); raw numbers
+in [`results_10board/aetherwire/summary.json`](results_10board/aetherwire/summary.json).
+
+| Test | Delivered | Hops | Median (min to max) |
+|---|---|---|---|
+| ESP-NOW ping, position 0 to 1 | 100/100 | 1 | RTT 6.65 ms |
+| ESP-NOW ping, position 9 to 8 | 100/100 | 1 | RTT 6.74 ms |
+| Push 40 B, first to last | 10/10 | 9 | 124 ms (113 to 134) |
+| Push 400 B | 10/10 | 9 | 187 ms (181 to 241) |
+| Push 800 B | 10/10 | 9 | 312 ms (305 to 320) |
+| Push 1200 B | 10/10 | 9 | 438 ms (436 to 442) |
+| Push 1600 B | 10/10 | 9 | 558 ms (500 to 572) |
+| Push 1900 B | 10/10 | 9 | 622 ms (618 to 628) |
+| Reverse, last to first, 40 B | 10/10 | 9 | 125 ms (116 to 130) |
+| Reverse, 900 B | 10/10 | 9 | 317 ms (302 to 432) |
+
+Pushes sent back to back (30 each, 40 B):
+
+| Time between pushes | Delivered to position 9 |
+|---|---|
+| 50 ms | 24/30 (a run of 50 gave 32/50) |
+| 150 ms | 30/30 |
+| 300 ms | 30/30 |
+
+Position 3 (on USB during this run) reported 196 relayed pushes with 0 retries, 0 failed
+sends and 0 dropped jobs, so the burst losses happen before it, at position 1 or 2. The
+likely cause, not yet confirmed, is a relay's job queue filling while it writes each script
+to flash; one push every 150 ms or slower was lossless.
+
+### Before the two relay fixes (6-board chain, 5 hops)
 
 Multi-hop (relay build without the fixes, middle boards at 8 dBm):
 

@@ -68,6 +68,7 @@ def main():
     ap.add_argument("--minutes", type=float, default=30)
     ap.add_argument("--only", type=int, nargs="+", help="chain positions to handle (default: all)")
     ap.add_argument("--configure-only", action="store_true", help="skip flashing; only write the chain setting")
+    ap.add_argument("--flash-unknown", action="store_true", help="also flash boards not in chain.json (no chain setting)")
     a = ap.parse_args()
     want = set(a.only) if a.only else set(range(len(CHAIN)))
     os.makedirs(LOGS, exist_ok=True)
@@ -87,9 +88,23 @@ def main():
                 continue
             mac = m.group(1)
             pos = CHAIN.index(mac) if mac in CHAIN else None
+            if pos is None and a.flash_unknown and mac not in skipped and not a.configure_only:
+                print(f"{port}: {mac} is not in chain.json (spare), flashing without a chain setting...")
+                log = os.path.join(LOGS, f"flash_{mac.replace(':', '')}.log")
+                esptool(["--port", port, "erase-flash"], log)
+                out = esptool(["--port", port, "--baud", "230400", "write-flash", "-z",
+                               "0x1000", os.path.join(FW, "bootloader.bin"),
+                               "0x8000", os.path.join(FW, "partitions.bin"),
+                               "0x10000", os.path.join(FW, "firmware.bin")], log)
+                reset(port)
+                ok = out.count("Hash of data verified") == 3
+                print(f"{port}: spare {mac} " + ("FLASHED OK (relay off until added to chain.json); you can unplug it" if ok else f"flash FAILED (see {log}); replug to retry"))
+                if ok:
+                    skipped.add(mac)
+                continue
             if pos is None or pos not in want or pos in done:
                 if mac not in skipped:
-                    print(f"{port}: {mac} " + ("is not in chain.json" if pos is None else f"(position {pos}) not needed now") + ", skipped")
+                    print(f"{port}: {mac} " + ("is not in chain.json" if pos is None else f"is POSITION {pos} (nothing to do now; label it {pos})") + ", skipped")
                     skipped.add(mac)
                 continue
             if not a.configure_only and pos not in flashed:
@@ -117,7 +132,7 @@ def main():
                 r = "port disappeared"
             if r == "ok":
                 done.add(pos)
-                print(f"{port}: position {pos} {'configured' if a.configure_only else 'FLASHED + configured'}; "
+                print(f"{port}: position {pos} {'configured' if a.configure_only else 'FLASHED + configured'}, you can unplug it; "
                       f"still needed: {sorted(want - done) or 'none'}")
             else:
                 print(f"{port}: position {pos} chain setting failed ({r}); will retry")

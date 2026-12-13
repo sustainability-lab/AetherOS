@@ -1,7 +1,7 @@
 # Paper: COMSNETS 2027 (Posters & Demos), camera-ready
 
 *AetherOS: Reboot-Free Python and C with Per-Run Limits on Live Microcontroller Nodes*
-Ojas Gupta (Indian Institute of Technology Gandhinagar), Nipun Batra (IIT Gandhinagar),
+Ojas Gupta (Indian Institute of Technology Gandhinagar), Nipun Batra (Indian Institute of Technology Gandhinagar),
 Gautam Gupta and Gulprit Singh (Reliance Industries Limited).
 
 - [`camera_ready.pdf`](camera_ready.pdf): the camera-ready version (4 pages + 1 page of references).

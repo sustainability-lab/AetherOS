@@ -52,8 +52,10 @@ All changes are marked `TEST-ONLY` in `src/main.c`, `src/aetherwire.h` and `sdkc
   push can only reach the far end by being relayed. The position and neighbours are set
   over USB (`chain set`, stored in NVS); boards in the built-in table get them by MAC.
 - **Relay work off the radio task.** The radio receive path only verifies, de-duplicates
-  and queues a push; forwarding, the replay-counter NVS write, the flash write and the
-  script hand-off run in a worker task.
+  and queues a push (queue of 48); a worker task forwards it at once. The slow local work
+  (replay-counter NVS write, flash write, script hand-off) runs once the queue has been
+  idle for 20 ms, and only for the newest push: in a burst the newer script replaces the
+  older one anyway (`coalesced` counter).
 - **Per-hop acknowledgement.** With neighbours set, pushes go to each neighbour as
   ESP-NOW unicast (802.11 ACK and hardware retries); the sender also waits for the
   send-done callback for every fragment and retries it up to 3 more times.
@@ -69,7 +71,7 @@ All changes are marked `TEST-ONLY` in `src/main.c`, `src/aetherwire.h` and `sdkc
 | `chain` | show position, neighbours and relay counters |
 | `chain set <pos> <prev-mac\|-> <next-mac\|->` | set this board's place in the chain (base MACs); saved in NVS |
 | `chain clear` | forget the setting (built-in table applies after reboot) |
-| `wire relay [on\|off]` | relay on/off and counters (`relayed`, `dups`, `heard_dropped`, `tx_retries`, `tx_fail`, `jobs_dropped`) |
+| `wire relay [on\|off]` | relay on/off and counters (`relayed`, `dups`, `heard_dropped`, `tx_retries`, `tx_fail`, `jobs_dropped`, `coalesced`) |
 | `wire hear <mac> [mac...]` / `wire hear clear` | accept frames only from these radios |
 | `wire push * <file> <code>` | signed push from this board (`\n` for newlines) |
 | `wire ping <radio-mac> <count> <interval_ms> <bytes>` | ESP-NOW round trip to a neighbour |
@@ -146,34 +148,50 @@ gcc -O1 -I src tests/test_aetherwire_host.c -o t_aw && ./t_aw
 
 ### 10-board chain, current firmware (9 hops)
 
-Run with `demo/aetherwire_tests.py --a COM9 --b COM8` (position 0 and 9 on USB); raw numbers
-in [`results_10board/aetherwire/summary.json`](results_10board/aetherwire/summary.json).
+Run with `demo/aetherwire_tests.py --a COM9 --b COM8` (positions 0 and 9 on USB); raw numbers
+in [`results_10board/aetherwire_v2/summary.json`](results_10board/aetherwire_v2/summary.json)
+and [`results_10board/burst_v2.txt`](results_10board/burst_v2.txt).
 
 | Test | Delivered | Hops | Median (min to max) |
 |---|---|---|---|
-| ESP-NOW ping, position 0 to 1 | 100/100 | 1 | RTT 6.65 ms |
-| ESP-NOW ping, position 9 to 8 | 100/100 | 1 | RTT 6.74 ms |
-| Push 40 B, first to last | 10/10 | 9 | 124 ms (113 to 134) |
-| Push 400 B | 10/10 | 9 | 187 ms (181 to 241) |
-| Push 800 B | 10/10 | 9 | 312 ms (305 to 320) |
-| Push 1200 B | 10/10 | 9 | 438 ms (436 to 442) |
-| Push 1600 B | 10/10 | 9 | 558 ms (500 to 572) |
-| Push 1900 B | 10/10 | 9 | 622 ms (618 to 628) |
-| Reverse, last to first, 40 B | 10/10 | 9 | 125 ms (116 to 130) |
-| Reverse, 900 B | 10/10 | 9 | 317 ms (302 to 432) |
+| ESP-NOW ping, position 0 to 1 | 100/100 | 1 | RTT 6.92 ms |
+| ESP-NOW ping, position 9 to 8 | 100/100 | 1 | RTT 6.97 ms |
+| Push 40 B, first to last | 10/10 | 9 | 119 ms (111 to 124) |
+| Push 400 B | 10/10 | 9 | 179 ms (157 to 248) |
+| Push 800 B | 10/10 | 9 | 310 ms (305 to 370) |
+| Push 1200 B | 10/10 | 9 | 434 ms (426 to 489) |
+| Push 1600 B | 10/10 | 9 | 561 ms (504 to 572) |
+| Push 1900 B | 10/10 | 9 | 630 ms (610 to 744) |
+| Reverse, last to first, 40 B | 10/10 | 9 | 119 ms (111 to 126) |
+| Reverse, 900 B | 10/10 | 9 | 369 ms (315 to 373) |
+| Burst of 50 pushes in 3 s | 50/50 | 9 | 526 ms (max 777) |
 
-Pushes sent back to back (30 each, 40 B):
+Pushes sent back to back (30 each, 40 B), with position 3's counters:
 
-| Time between pushes | Delivered to position 9 |
-|---|---|
-| 50 ms | 24/30 (a run of 50 gave 32/50) |
-| 150 ms | 30/30 |
-| 300 ms | 30/30 |
+| Time between pushes | Delivered to position 9 | Median (max) | Position 3: tx_fail / jobs_dropped / coalesced |
+|---|---|---|---|
+| 20 ms | 30/30 | 820 ms (904) | 0 / 0 / 27 |
+| 50 ms | 30/30 | 594 ms (866) | 0 / 0 / 23 |
+| 150 ms | 30/30 | 425 ms (599) | 0 / 0 / 10 |
+| 300 ms | 30/30 | 229 ms (412) | 0 / 0 / 0 |
 
-Position 3 (on USB during this run) reported 196 relayed pushes with 0 retries, 0 failed
-sends and 0 dropped jobs, so the burst losses happen before it, at position 1 or 2. The
-likely cause, not yet confirmed, is a relay's job queue filling while it writes each script
-to flash; one push every 150 ms or slower was lossless.
+Delivery time grows in fast bursts because pushes queue at each hop; none are lost.
+
+The previous firmware (no write coalescing, queue of 16) delivered 24/30 at 50 ms and 32/50
+in the 50-push burst; the losses were before position 3, where the first relays could not
+write every script to flash as fast as pushes arrived. Its single-push results were the same
+as above within a few ms.
+
+### Things to know
+
+- **Replay counters survive in NVS.** Every board remembers the highest message counter
+  it has accepted from each origin. If you erase and reflash the origin board but not all
+  the others, its counter starts again from 1 and boards that still hold the old value drop
+  its pushes as replays (silently, in relay mode). Either erase every board when you erase
+  one, or send pushes from the origin until one gets through: in our run, 276 pushes
+  (`wire push` every 100 ms) moved the counter past the old value of about 490.
+- **One unpowered board cuts the chain.** It is a line, not a mesh; the board before the
+  gap shows `tx_fail` rising in `wire relay`.
 
 ### Before the two relay fixes (6-board chain, 5 hops)
 

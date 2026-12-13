@@ -1,0 +1,4 @@
+gap  20 ms: pushed 30/30, at P9 30/30, latency median 820 ms max 904 ms | P3 relayed 30 tx_fail 0 jobs_dropped 0 coalesced 27
+gap  50 ms: pushed 30/30, at P9 30/30, latency median 594 ms max 866 ms | P3 relayed 30 tx_fail 0 jobs_dropped 0 coalesced 23
+gap 150 ms: pushed 30/30, at P9 30/30, latency median 425 ms max 599 ms | P3 relayed 30 tx_fail 0 jobs_dropped 0 coalesced 10
+gap 300 ms: pushed 30/30, at P9 30/30, latency median 229 ms max 412 ms | P3 relayed 30 tx_fail 0 jobs_dropped 0 coalesced 0

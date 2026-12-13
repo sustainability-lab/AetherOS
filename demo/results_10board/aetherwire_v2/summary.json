@@ -1,0 +1,143 @@
+{
+ "ping": {
+  "first->next": {
+   "sent": 100,
+   "recv": 100,
+   "min_ms": 6.26,
+   "p50_ms": 6.917,
+   "p95_ms": 9.998,
+   "max_ms": 17.847
+  },
+  "last->previous": {
+   "sent": 100,
+   "recv": 100,
+   "min_ms": 6.291,
+   "p50_ms": 6.974,
+   "p95_ms": 12.846,
+   "max_ms": 18.86
+  }
+ },
+ "sizes_first_to_last": [
+  {
+   "size_B": 40,
+   "frames": 1,
+   "bytes_on_air": 96,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 119.4,
+   "min_ms": 111.3,
+   "max_ms": 124.1
+  },
+  {
+   "size_B": 400,
+   "frames": 3,
+   "bytes_on_air": 487,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 179.3,
+   "min_ms": 157.3,
+   "max_ms": 247.7
+  },
+  {
+   "size_B": 800,
+   "frames": 5,
+   "bytes_on_air": 917,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 310.3,
+   "min_ms": 304.8,
+   "max_ms": 369.6
+  },
+  {
+   "size_B": 1200,
+   "frames": 7,
+   "bytes_on_air": 1348,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 433.5,
+   "min_ms": 425.6,
+   "max_ms": 488.8
+  },
+  {
+   "size_B": 1600,
+   "frames": 9,
+   "bytes_on_air": 1778,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 561.2,
+   "min_ms": 504.0,
+   "max_ms": 572.0
+  },
+  {
+   "size_B": 1900,
+   "frames": 10,
+   "bytes_on_air": 2093,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 630.1,
+   "min_ms": 610.3,
+   "max_ms": 744.3
+  }
+ ],
+ "reverse_last_to_first": [
+  {
+   "size_B": 40,
+   "frames": 1,
+   "bytes_on_air": 96,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 119.3,
+   "min_ms": 111.0,
+   "max_ms": 125.5
+  },
+  {
+   "size_B": 900,
+   "frames": 5,
+   "bytes_on_air": 1017,
+   "delivered": "10/10",
+   "hops": [
+    9
+   ],
+   "median_ms": 368.8,
+   "min_ms": 315.4,
+   "max_ms": 373.2
+  }
+ ],
+ "burst": {
+  "pushes": 50,
+  "delivered": 50,
+  "send_span_ms": 3009,
+  "hops": [
+   9
+  ],
+  "latency_median_ms": 525.9,
+  "latency_max_ms": 777.2,
+  "last_arrival_after_last_send_ms": 738
+ },
+ "counters": {
+  "first": [
+   "26",
+   "0",
+   "0"
+  ],
+  "last": [
+   "115",
+   "0",
+   "0"
+  ]
+ }
+}

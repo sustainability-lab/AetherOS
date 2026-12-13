@@ -193,7 +193,7 @@ static uint32_t s_aw_relayed = 0, s_aw_relay_dups = 0, s_aw_heard_dropped = 0;
 #define AW_NBR_MAX 4
 static uint8_t  s_aw_nbr[AW_NBR_MAX][6];   // neighbour radio (SoftAP) MACs
 static int      s_aw_nbr_n = 0;
-static uint32_t s_aw_tx_retries = 0, s_aw_tx_fail = 0, s_aw_jobs_dropped = 0;
+static uint32_t s_aw_tx_retries = 0, s_aw_tx_fail = 0, s_aw_jobs_dropped = 0, s_aw_coalesced = 0;
 static bool     s_aw_defer_store = false;   // replay counter NVS write done by the worker
 
 #ifdef ESP_PLATFORM
@@ -790,7 +790,7 @@ static inline bool aetherwire_init(uint16_t cluster_id, uint8_t channel) {
     if (!s_aw_txsem) s_aw_txsem = xSemaphoreCreateBinary();
     esp_now_register_send_cb(aw_send_done_cb);
     if (!s_aw_jobq) {
-        s_aw_jobq = xQueueCreate(16, sizeof(aw_job_t *));
+        s_aw_jobq = xQueueCreate(48, sizeof(aw_job_t *));
         if (s_aw_jobq && xTaskCreate(aw_worker_task, "aw_worker", 8192, NULL, 6, NULL) == pdPASS) s_aw_defer_store = true;
         else printf("[AetherWire] worker task not started; processing stays in the radio task\n");
     }
@@ -990,53 +990,80 @@ static inline bool aetherwire_nbr_add(const uint8_t mac[6]) {
 }
 
 #ifdef ESP_PLATFORM
-// TEST-ONLY fix 1: everything slow for a signed script push runs here, not in the radio task.
+// Local delivery of one push: save the script to flash and hand it to the interpreter.
+static void aw_local_deliver(aw_job_t *j) {
+    size_t len = (size_t)j->len - AW_AUTH_TRAILER_LEN;
+    char *buf = j->data;
+    buf[len] = '\0';
+    AW_LOCK();
+    size_t cpy = len < AW_MAX_MSG_LEN ? len : AW_MAX_MSG_LEN;
+    memcpy(s_aw_last_msg, buf, cpy);
+    s_aw_last_msg[cpy] = '\0';
+    strncpy(s_aw_last_mac, j->src_str, sizeof(s_aw_last_mac) - 1);
+    s_aw_last_mac[sizeof(s_aw_last_mac) - 1] = '\0';
+    s_aw_last_rssi = j->rssi;
+    s_aw_has_new = true;
+    AW_UNLOCK();
+    char *nl = memchr(buf, '\n', len);
+    if (nl) {
+        *nl = '\0';
+        const char *code = nl + 1;
+        size_t code_len = len - (size_t)(code - buf);
+        if (!aetherwire_script_name_ok(buf)) {
+            printf("[AetherWire OTA] Rejected script with unsafe filename from %s\n", j->src_str);
+        } else {
+            printf("\n[AetherWire OTA] Received signed script update: '%s' (%u bytes) from %s\n",
+                   buf, (unsigned)code_len, j->src_str);
+            s_aw_scripts_rx++;
+            if (fs_write(buf, code, code_len))
+                printf("[AetherWire OTA] Script written to Flash CAS (/aetherfs/%s). Hot-reloading...\n", buf);
+            else
+                printf("[AetherWire OTA] Failed to store script '%s'\n", buf);
+            if (s_aw_script_cb) s_aw_script_cb(buf, code, code_len);
+        }
+        *nl = '\n';
+    }
+    if (s_aw_rx_cb) s_aw_rx_cb(j->src_mac, j->src_str, (const uint8_t *)buf, len, j->rssi, j->flags);
+}
+
+// TEST-ONLY fix 1 + 3: everything slow runs here, not in the radio task. Every push is
+// forwarded at once; the slow local work (replay-counter NVS write, flash write, script
+// hand-off) is done only for the newest push once the queue has been empty for 20 ms.
+// The newer script replaces the older one anyway, so a burst costs one flash write.
+#define AW_PEND_ORIGINS 4
 static void aw_worker_task(void *arg) {
     (void)arg;
-    aw_job_t *j = NULL;
+    aw_job_t *j = NULL, *pending = NULL;
+    uint8_t  ctr_origin[AW_PEND_ORIGINS][6];
+    uint32_t ctr_value[AW_PEND_ORIGINS];
+    int      ctr_n = 0;
     for (;;) {
-        if (xQueueReceive(s_aw_jobq, &j, portMAX_DELAY) != pdTRUE || !j) continue;
-        if (j->forward) aetherwire_forward((const uint8_t *)j->data, j->len, j->flags, (uint8_t)(j->ttl - 1), j->src_mac);
-        if (s_aw_replay_store_cb) s_aw_replay_store_cb(j->origin, j->ctr);
-        if (j->for_us && j->len >= AW_AUTH_TRAILER_LEN) {
-            if (s_aw_relay)
-                printf("[AetherWire relay] script from origin %02X:%02X:%02X:%02X:%02X:%02X counter %u arrived after %d hop(s) via %s\n",
-                       j->origin[0], j->origin[1], j->origin[2], j->origin[3], j->origin[4], j->origin[5], (unsigned)j->ctr,
-                       (int)AW_TTL_DEFAULT - (int)j->ttl + 1, j->src_str);
-            size_t len = (size_t)j->len - AW_AUTH_TRAILER_LEN;
-            char *buf = j->data;
-            buf[len] = '\0';
-            AW_LOCK();
-            size_t cpy = len < AW_MAX_MSG_LEN ? len : AW_MAX_MSG_LEN;
-            memcpy(s_aw_last_msg, buf, cpy);
-            s_aw_last_msg[cpy] = '\0';
-            strncpy(s_aw_last_mac, j->src_str, sizeof(s_aw_last_mac) - 1);
-            s_aw_last_mac[sizeof(s_aw_last_mac) - 1] = '\0';
-            s_aw_last_rssi = j->rssi;
-            s_aw_has_new = true;
-            AW_UNLOCK();
-            char *nl = memchr(buf, '\n', len);
-            if (nl) {
-                *nl = '\0';
-                const char *code = nl + 1;
-                size_t code_len = len - (size_t)(code - buf);
-                if (!aetherwire_script_name_ok(buf)) {
-                    printf("[AetherWire OTA] Rejected script with unsafe filename from %s\n", j->src_str);
-                } else {
-                    printf("\n[AetherWire OTA] Received signed script update: '%s' (%u bytes) from %s\n",
-                           buf, (unsigned)code_len, j->src_str);
-                    s_aw_scripts_rx++;
-                    if (fs_write(buf, code, code_len))
-                        printf("[AetherWire OTA] Script written to Flash CAS (/aetherfs/%s). Hot-reloading...\n", buf);
-                    else
-                        printf("[AetherWire OTA] Failed to store script '%s'\n", buf);
-                    if (s_aw_script_cb) s_aw_script_cb(buf, code, code_len);
-                }
-                *nl = '\n';
+        TickType_t wait = (pending || ctr_n) ? pdMS_TO_TICKS(20) : portMAX_DELAY;
+        if (xQueueReceive(s_aw_jobq, &j, wait) == pdTRUE) {
+            if (!j) continue;
+            if (j->forward) aetherwire_forward((const uint8_t *)j->data, j->len, j->flags, (uint8_t)(j->ttl - 1), j->src_mac);
+            // remember the newest counter per origin; written to NVS when the burst ends
+            int k;
+            for (k = 0; k < ctr_n; k++) if (memcmp(ctr_origin[k], j->origin, 6) == 0) break;
+            if (k == ctr_n && ctr_n < AW_PEND_ORIGINS) { memcpy(ctr_origin[ctr_n], j->origin, 6); ctr_n++; }
+            if (k < ctr_n) ctr_value[k] = j->ctr;
+            else if (s_aw_replay_store_cb) s_aw_replay_store_cb(j->origin, j->ctr);   // table full: write now
+            if (j->for_us && j->len >= AW_AUTH_TRAILER_LEN) {
+                if (s_aw_relay)
+                    printf("[AetherWire relay] script from origin %02X:%02X:%02X:%02X:%02X:%02X counter %u arrived after %d hop(s) via %s\n",
+                           j->origin[0], j->origin[1], j->origin[2], j->origin[3], j->origin[4], j->origin[5], (unsigned)j->ctr,
+                           (int)AW_TTL_DEFAULT - (int)j->ttl + 1, j->src_str);
+                if (pending) { free(pending); s_aw_coalesced++; }
+                pending = j;
+            } else {
+                free(j);
             }
-            if (s_aw_rx_cb) s_aw_rx_cb(j->src_mac, j->src_str, (const uint8_t *)buf, len, j->rssi, j->flags);
+            continue;
         }
-        free(j);
+        // queue idle: do the slow work once
+        for (int k = 0; k < ctr_n; k++) if (s_aw_replay_store_cb) s_aw_replay_store_cb(ctr_origin[k], ctr_value[k]);
+        ctr_n = 0;
+        if (pending) { aw_local_deliver(pending); free(pending); pending = NULL; }
     }
 }
 #endif
@@ -1051,9 +1078,9 @@ static inline bool aetherwire_hear_add(const char *mac_str) {
     return true;
 }
 static inline void aetherwire_relay_status(void) {
-    printf("[AetherWire relay] relay=%s ttl=%d relayed=%u dups=%u heard_dropped=%u tx_retries=%u tx_fail=%u jobs_dropped=%u nbrs=%d hear=",
+    printf("[AetherWire relay] relay=%s ttl=%d relayed=%u dups=%u heard_dropped=%u tx_retries=%u tx_fail=%u jobs_dropped=%u coalesced=%u nbrs=%d hear=",
            s_aw_relay ? "on" : "off", AW_TTL_DEFAULT, (unsigned)s_aw_relayed, (unsigned)s_aw_relay_dups,
-           (unsigned)s_aw_heard_dropped, (unsigned)s_aw_tx_retries, (unsigned)s_aw_tx_fail, (unsigned)s_aw_jobs_dropped, s_aw_nbr_n);
+           (unsigned)s_aw_heard_dropped, (unsigned)s_aw_tx_retries, (unsigned)s_aw_tx_fail, (unsigned)s_aw_jobs_dropped, (unsigned)s_aw_coalesced, s_aw_nbr_n);
     if (s_aw_hear_n == 0) printf("all");
     for (int i = 0; i < s_aw_hear_n; i++)
         printf("%s%02X:%02X:%02X:%02X:%02X:%02X", i ? "," : "", s_aw_hear[i][0], s_aw_hear[i][1],

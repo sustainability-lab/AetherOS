@@ -1,5 +1,7 @@
 # paper_demo: multi-board AetherWire demo
 
+![How a push flows through the 8-board chain](chain_flow.svg)
+
 This branch is the demo setup used after the paper: a chain of ESP32 boards that relays
 signed script pushes over AetherWire (ESP-NOW), plus board-to-board Wi-Fi tests. It is a
 **test-only build**. The firmware measured for the paper is on `main`.

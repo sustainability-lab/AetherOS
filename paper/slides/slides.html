@@ -1,0 +1,222 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>AetherOS: reboot-free Python and C on live microcontrollers</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<style>@page{size:1920px 1080px;margin:0}html,body{margin:0;background:#888}
+:root{--ink:#14213D;--paper:#F7F6F1;--paper2:#ECEAE2;--accent:#A8441A;--accent-d:#F2A65A;--body:#47506A;--body-d:#C9D2E3;}
+section{padding:128px 128px 160px;font-family:'IBM Plex Sans',Arial,sans-serif;color:var(--ink);background:var(--paper);display:flex;flex-direction:column;}
+section.dark{background:var(--ink);color:var(--paper);}
+.eyebrow{font-family:'JetBrains Mono','Courier New',monospace;font-size:24px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 24px;}
+.dark .eyebrow{color:var(--accent-d);}
+h1{font-size:64px;line-height:1.1;font-weight:700;margin:0 0 24px;}
+h2{font-size:56px;line-height:1.1;font-weight:700;margin:0 0 40px;}
+h3{font-size:32px;line-height:1.2;font-weight:600;margin:0 0 12px;}
+p{font-size:28px;line-height:1.4;margin:0;color:var(--body);}
+.dark p{color:var(--body-d);}
+.authors{font-size:28px;margin-bottom:56px;}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:40px;}
+.pair{background:#1E2D4F;border-radius:12px;padding:36px 40px;display:flex;flex-direction:column;gap:20px;animation:rise .6s ease-out both;}
+.pair+.pair{animation-delay:.2s;}
+.pair .asked{font-size:24px;color:var(--body-d);}
+.pair .done{font-size:30px;color:var(--paper);font-weight:600;}
+.tag{font-family:'JetBrains Mono','Courier New',monospace;font-size:24px;color:var(--accent-d);}
+.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:64px;flex:1;}
+table{border-collapse:collapse;width:100%;font-size:28px;}
+th{text-align:left;font-size:24px;font-weight:600;color:var(--body);border-bottom:2px solid var(--ink);padding:12px 16px 12px 0;}
+td{padding:16px 16px 16px 0;border-bottom:1px solid #CFCBBE;color:var(--ink);}
+td.mono{font-family:'JetBrains Mono','Courier New',monospace;font-size:26px;}
+.stats{display:flex;flex-direction:column;gap:28px;}
+.stat{border-left:6px solid var(--accent);padding:4px 0 4px 28px;animation:rise .6s ease-out both;}
+.stat+.stat{animation-delay:.2s;}
+.big{font-size:72px;font-weight:700;line-height:1;color:var(--ink);margin-bottom:8px;}
+.note{font-size:26px;margin-top:36px;}
+.foot{position:absolute;left:128px;bottom:64px;width:1664px;font-family:'JetBrains Mono','Courier New',monospace;font-size:24px;color:var(--body);}
+.dark .foot{color:var(--body-d);}
+.chain{width:1664px;height:220px;margin-bottom:40px;}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;}
+.card{background:var(--paper2);border-radius:12px;padding:32px;animation:rise .6s ease-out both;}
+.card:nth-child(2){animation-delay:.15s;}
+.card:nth-child(3){animation-delay:.3s;}
+.card:nth-child(4){animation-delay:.45s;}
+.card .big{font-size:64px;}
+.card p{font-size:24px;}
+@keyframes rise{from{opacity:0;transform:translateY(24px);}}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-bottom:48px;}
+.vbox{border-radius:12px;padding:40px;background:var(--paper2);}
+.vbox.good{background:var(--ink);}
+.vbox.good p{color:var(--body-d);}
+.vbox.good .big{color:var(--accent-d);}
+.vbox .big{font-size:80px;}
+.lead{font-size:32px;line-height:1.4;color:var(--ink);max-width:1500px;}
+.dark .lead{color:var(--paper);}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:32px;}
+.card h3{color:var(--ink);}
+.code{font-family:'JetBrains Mono','Courier New',monospace;font-size:24px;color:var(--accent);margin-bottom:12px;}
+.arch{width:1664px;height:620px;}
+table.sm{font-size:26px;}
+td.hi{font-weight:700;color:var(--accent);}
+.shots{display:grid;grid-template-columns:1.3fr 1fr;gap:48px;align-items:start;}
+.shot{background:#FFFFFF;border:1px solid #CFCBBE;border-radius:8px;padding:12px;}
+.shot img{display:block;}
+.cap{font-size:24px;margin:12px 0 28px;}
+.steps{display:flex;flex-direction:column;gap:24px;}
+.step{display:flex;gap:24px;align-items:baseline;}
+.num{font-family:'JetBrains Mono','Courier New',monospace;font-size:32px;font-weight:600;color:var(--accent);min-width:48px;}
+
+section{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;page-break-after:always;margin:0 auto}
+section .foot{position:absolute}</style></head><body>
+<section id="cover" class="dark" data-transition="fade">
+<p class="eyebrow">COMSNETS 2027 · Demos &amp; Exhibits</p>
+<h1 style="font-size:80px">AetherOS: Reboot-Free Python and C with Per-Run Limits on Live Microcontroller Nodes</h1>
+<p class="lead" style="margin-bottom:64px">Change a deployed ESP32’s logic in 0.14 s instead of 48.7 s, in Python, C or a small rule language, without a compiler or a reboot.</p>
+<p class="authors">Ojas Gupta, Nipun Batra · Indian Institute of Technology Gandhinagar</p>
+<p class="authors">Gautam Gupta, Gulprit Singh · Reliance Industries Limited</p>
+<p class="foot">github.com/sustainability-lab/AetherOS</p>
+
+</section>
+<section id="problem" data-transition="fade">
+<p class="eyebrow">The problem</p>
+<h2>Changing one threshold on a deployed node means a rebuild and a reboot</h2>
+<div class="vs">
+<div class="vbox"><p class="big">48.7 s</p><p>to change one threshold with native C on ESP-IDF: rebuild 43.8 s, flash a 168 kB image, reboot. The node runs no logic meanwhile.</p></div>
+<div class="vbox"><p class="big">168 kB</p><p>sent for a one-line change. Spreading images over a network is a research problem of its own (Deluge, Seluge).</p></div>
+</div>
+<div class="grid2">
+<div class="card"><h3>Prior work still compiles on a host</h3><p>SOS, Contiki, Maté, Tock, WARDuino, rBPF, Femto-containers: no reflash, but every change needs a toolchain on another computer.</p></div>
+<div class="card"><h3>Scripting runtimes have no limits</h3><p>MicroPython needs no compiler, but offers one language, and a bad program can hang or reboot the node.</p></div>
+</div>
+
+</section>
+<section id="idea" class="dark" data-transition="fade">
+<p class="eyebrow">The idea</p>
+<h2>Keep the OS compiled. Send only the program’s source.</h2>
+<p class="lead" style="margin-bottom:56px">The firmware is flashed once. New logic arrives as a few hundred bytes of source and runs on an interpreter inside it, under limits on time, memory and hardware access.</p>
+<div class="pairs" style="grid-template-columns:repeat(3,1fr)">
+<div class="pair"><p class="tag">rule.py</p><p class="done">Python</p><p class="asked">MicroPython, compiled in as a library</p></div>
+<div class="pair"><p class="tag">rule.c</p><p class="done">A subset of C89</p><p class="asked">PicoC interpreter, no host compiler</p></div>
+<div class="pair"><p class="tag">rule.ae</p><p class="done">Aether DSL</p><p class="asked">Our rule language; can rerun every 50 ms</p></div>
+</div>
+<p class="note" style="color:#C9D2E3">Trade-off: programs run at interpreter speed, and isolation is in software only.</p>
+
+</section>
+<section id="inside" data-transition="fade">
+<p class="eyebrow">How it works</p>
+<h2>Inside one node: one 1.57 MiB image, flashed once</h2>
+<svg class="arch" viewBox="0 0 1664 620" aria-label="Architecture: a laptop or peer node sends rule source over the IDE, HTTP, console or AetherWire. In the ESP32, a dispatcher routes each run by language to MicroPython, PicoC or the Aether interpreter. Each run is inside its own heap, time budget, stack limit and pointer guard. Below are shared bindings for GPIO, guarded registers, time and the pin blueprint, and the FreeRTOS kernel with the Wi-Fi and ESP-NOW stack. Pin state streams back to the browser.">
+<g font-family="IBM Plex Sans, Arial, sans-serif" font-size="26">
+<rect x="0" y="0" width="1664" height="70" rx="10" fill="#ECEAE2" stroke="#14213D" stroke-width="2"/>
+<text x="832" y="45" text-anchor="middle" fill="#14213D">Laptop or peer node: browser IDE + live pin map · HTTP · USB console · AetherWire</text>
+<line x1="700" y1="70" x2="700" y2="148" stroke="#A8441A" stroke-width="4"/><path d="M688,138 L700,158 L712,138 z" fill="#A8441A"/>
+<text x="720" y="122" fill="#A8441A">rule as source text, a few hundred bytes</text>
+<line x1="1600" y1="508" x2="1600" y2="92" stroke="#47506A" stroke-width="3" stroke-dasharray="10 8"/><path d="M1590,96 L1600,76 L1610,96 z" fill="#47506A"/><line x1="1520" y1="508" x2="1600" y2="508" stroke="#47506A" stroke-width="3" stroke-dasharray="10 8"/><text x="1640" y="300" text-anchor="middle" fill="#47506A" transform="rotate(-90 1640 300)">pin state</text>
+<rect x="0" y="160" width="1560" height="460" rx="14" fill="none" stroke="#14213D" stroke-width="3"/>
+<text x="24" y="196" font-weight="600" fill="#14213D">ESP32 node</text>
+<rect x="40" y="215" width="1480" height="60" rx="8" fill="#ECEAE2"/><text x="780" y="254" text-anchor="middle" fill="#14213D">Dispatcher: routes each run by its language field</text>
+<rect x="30" y="292" width="1500" height="170" rx="10" fill="#FBEEE6" stroke="#A8441A" stroke-width="3" stroke-dasharray="12 8"/>
+<rect x="70" y="310" width="420" height="80" rx="8" fill="#14213D"/><text x="280" y="360" text-anchor="middle" fill="#F7F6F1">MicroPython</text>
+<rect x="570" y="310" width="420" height="80" rx="8" fill="#14213D"/><text x="780" y="360" text-anchor="middle" fill="#F7F6F1">PicoC (C89)</text>
+<rect x="1070" y="310" width="420" height="80" rx="8" fill="#14213D"/><text x="1280" y="360" text-anchor="middle" fill="#F7F6F1">Aether interpreter</text>
+<text x="780" y="436" text-anchor="middle" fill="#A8441A" font-weight="600">every run: own heap · time budget · stack limit · pointer and register guard</text>
+<rect x="40" y="480" width="1480" height="56" rx="8" fill="#ECEAE2"/><text x="780" y="517" text-anchor="middle" fill="#14213D">Shared bindings: GPIO · guarded registers · time · pin blueprint</text>
+<rect x="40" y="548" width="1480" height="56" rx="8" fill="#D8D4C8"/><text x="780" y="585" text-anchor="middle" fill="#14213D">FreeRTOS kernel · Wi-Fi and ESP-NOW stack · drivers</text>
+</g>
+</svg>
+
+</section>
+<section id="limits" data-transition="fade">
+<p class="eyebrow">How it works</p>
+<h2>Bad programs are stopped; updates are signed</h2>
+<div class="grid2" style="margin-bottom:32px">
+<div class="card"><p class="code">heap</p><h3>Own memory per run</h3><p>32 KiB for Python, 56 KiB for C, borrowed and returned. A run is refused if the memory is not free.</p></div>
+<div class="card"><p class="code">time budget</p><h3>Every run ends</h3><p>30 s by default. Checked every 256 backward jumps (Python) or 64 steps (C, Aether), even inside try/except.</p></div>
+<div class="card"><p class="code">stack + pointer guard</p><h3>No runaway recursion or wild writes</h3><p>A C pointer must point into the run’s memory or an allow-listed register. Python has no machine or uctypes module.</p></div>
+<div class="card"><p class="code">AetherWire</p><h3>Signed board-to-board updates</h3><p>Over ESP-NOW: 200 B fragments, a growing counter and an HMAC-SHA-256 tag. Forged and replayed updates are dropped.</p></div>
+</div>
+
+</section>
+<section id="cost" data-transition="fade">
+<p class="eyebrow">Results · Cost of a change, on one ESP32</p>
+<h2>A rule change: 0.14 s and 307 B, against 48.7 s and 167,600 B</h2>
+<table class="sm">
+<tr><th>Measure</th><th>AetherOS Python</th><th>AetherOS C</th><th>Native C</th><th>Stock MicroPython</th><th>wasm3 (240 MHz)</th></tr>
+<tr><td>Update time over USB (s)</td><td class="hi">0.14</td><td class="hi">0.15</td><td>48.7</td><td>0.06 / 0.11</td><td>6.0</td></tr>
+<tr><td>Data sent (B)</td><td class="hi">307</td><td class="hi">369</td><td>167,600</td><td>296</td><td>4,577</td></tr>
+<tr><td>Control rule, one run (µs)</td><td>821</td><td>745</td><td>5</td><td>575</td><td>11</td></tr>
+<tr><td>Loop iteration (µs)</td><td>12.3</td><td>115</td><td>0.075</td><td>10.7</td><td>1.03</td></tr>
+</table>
+<p class="note">Over ESP-NOW a Python rule is 212 B on air in one frame and runs on other boards 0.13–0.30 s after the push. The price: Python operations run 17–165× slower than native C, and 15–43% slower than stock MicroPython.</p>
+<p class="foot">Medians of 20 runs. AetherOS and native C at 160 MHz, -Og; wasm3 at 240 MHz, -O3.</p>
+
+</section>
+<section id="faults" data-transition="fade">
+<p class="eyebrow">Results · Fault containment</p>
+<h2>The node survived all eight injected fault types</h2>
+<div class="cols" style="grid-template-columns:1.2fr 1fr">
+<div>
+<table class="sm">
+<tr><th>Check</th><th>AetherOS</th><th>Stock MicroPython</th><th>Native C</th></tr>
+<tr><td>Fault types survived</td><td class="hi">8/8</td><td>5/8</td><td>3/8</td></tr>
+<tr><td>Fuzzed programs, no reboot</td><td class="hi">200/200</td><td>200/200</td><td>–</td></tr>
+<tr><td>Escape attempts blocked</td><td class="hi">5/5</td><td>1/5</td><td>–</td></tr>
+<tr><td>MicroPython test suite</td><td>492/541</td><td>508/541</td><td>–</td></tr>
+</table>
+<p class="note">Faults: infinite loop, runaway recursion, NULL dereference, wild pointer write, protected register write, division by zero, memory exhaustion, 100,000-line output flood. Ten runs each.</p>
+</div>
+<div class="stats">
+<div class="stat"><p class="big">0 reboots</p><p>in a 2-hour soak of 27,902 actions (updates, faults, fuzzed programs)</p></div>
+<div class="stat"><p class="big">30.02 s</p><p>an infinite loop stops at its 30 s budget; the node stays online</p></div>
+</div>
+</div>
+
+</section>
+<section id="relay" data-transition="fade">
+<p class="eyebrow">Results · Ten boards, nine hops</p>
+<h2>Ten boards, nine hops: a signed rule relayed without loss</h2>
+<svg class="chain" viewBox="0 0 1664 220" aria-label="Ten boards P0 to P9 in a line. A rule pushed at P0 is forwarded hop by hop to P9; each board hears only its two neighbours.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#A8441A"/></marker></defs>
+<g stroke="#A8441A" stroke-width="4" marker-end="url(#ah)">
+<line x1="125" y1="90" x2="207" y2="90"/><line x1="291" y1="90" x2="373" y2="90"/><line x1="457" y1="90" x2="539" y2="90"/><line x1="623" y1="90" x2="705" y2="90"/><line x1="789" y1="90" x2="871" y2="90"/><line x1="955" y1="90" x2="1037" y2="90"/><line x1="1121" y1="90" x2="1203" y2="90"/><line x1="1287" y1="90" x2="1369" y2="90"/><line x1="1453" y1="90" x2="1535" y2="90"/>
+</g>
+<g fill="#14213D"><circle cx="83" cy="90" r="40"/><circle cx="249" cy="90" r="40"/><circle cx="415" cy="90" r="40"/><circle cx="581" cy="90" r="40"/><circle cx="747" cy="90" r="40"/><circle cx="913" cy="90" r="40"/><circle cx="1079" cy="90" r="40"/><circle cx="1245" cy="90" r="40"/><circle cx="1411" cy="90" r="40"/><circle cx="1577" cy="90" r="40"/></g>
+<g fill="#F7F6F1" font-family="JetBrains Mono, Courier New, monospace" font-size="26" font-weight="600" text-anchor="middle"><text x="83" y="99">P0</text><text x="249" y="99">P1</text><text x="415" y="99">P2</text><text x="581" y="99">P3</text><text x="747" y="99">P4</text><text x="913" y="99">P5</text><text x="1079" y="99">P6</text><text x="1245" y="99">P7</text><text x="1411" y="99">P8</text><text x="1577" y="99">P9</text></g>
+<g fill="#47506A" font-family="IBM Plex Sans, Arial, sans-serif" font-size="24" text-anchor="middle"><text x="83" y="170">push</text><text x="830" y="170">8 relays: forward unchanged, TTL − 1, acked unicast, ≤ 3 retries</text><text x="1577" y="170">rule runs</text><text x="830" y="30">every board checks the original HMAC tag and replay counter</text></g>
+</svg>
+<div class="cards">
+<div class="card"><p class="big">80/80</p><p>single pushes, 40 B to 1,900 B, in both directions</p></div>
+<div class="card"><p class="big">50/50</p><p>pushes sent back to back within 3 s</p></div>
+<div class="card"><p class="big">119 ms</p><p>40 B rule, first board to last (≈13 ms per hop)</p></div>
+<div class="card"><p class="big">630 ms</p><p>1,900 B rule, 10 frames per hop</p></div>
+</div>
+<p class="note">Each board hears only its two neighbours, so a rule reaches the far end only through eight relays. Bursts queued at each hop but lost nothing.</p>
+<p class="foot">Paper: Table IV · Extended results · Code and raw data: github.com/sustainability-lab/AetherOS (branch paper_demo)</p>
+
+</section>
+<section id="demo" class="dark" data-transition="fade">
+<p class="eyebrow">At the booth</p>
+<h2>Write a rule, try to break it, push it across ten boards</h2>
+<div class="shots">
+<div>
+<div class="shot"><img src="../sb_a_rule.png" alt="Browser IDE editor showing a threshold rule" style="width:740px;height:260px;object-fit:contain"></div>
+<p class="cap" style="color:#C9D2E3">A threshold rule in the browser IDE; only its source is sent</p>
+<div class="shot"><img src="../sb_c_out.png" alt="Output pane: infinite loop stopped at its 30 s budget" style="width:740px;height:130px;object-fit:contain"></div>
+<p class="cap" style="color:#C9D2E3">An infinite loop stopped at its budget; the node stays online</p>
+</div>
+<div class="steps">
+<div class="step"><p class="num">1</p><p class="lead" style="font-size:28px">Write a rule in Python, C or Aether; the LED and live pin map follow it.</p></div>
+<div class="step"><p class="num">2</p><p class="lead" style="font-size:28px">Try to crash the node: infinite loop, NULL dereference, division by zero, register write.</p></div>
+<div class="step"><p class="num">3</p><p class="lead" style="font-size:28px">Time an edit against a native rebuild.</p></div>
+<div class="step"><p class="num">4</p><p class="lead" style="font-size:28px">Push the rule from the first board to the tenth over nine ESP-NOW hops.</p></div>
+</div>
+</div>
+
+</section>
+<section id="close" data-transition="fade">
+<p class="eyebrow">Takeaway and limits</p>
+<h2>For control logic that changes often and decides in a millisecond</h2>
+<div class="grid2">
+<div class="card"><h3>What AetherOS gives</h3><p>New logic in 0.14 s, in three languages, with no compiler or reboot. Every run bounded in time, memory and hardware access. Rules relayed across ten boards without loss.</p></div>
+<div class="card"><h3>What it costs</h3><p>Interpreter speed: 17–165× slower than native C per Python operation. Software isolation only.</p></div>
+<div class="card"><h3>Not yet covered</h3><p>One leaked fleet key exposes the fleet. A long built-in call runs past the budget. Energy, full OTA updates and meshes with several routes are not yet measured.</p></div>
+<div class="card"><h3>Try it</h3><p>Code, demo build, board table and one-command benchmark: github.com/sustainability-lab/AetherOS (branch paper_demo for the ten-board demo).</p></div>
+</div>
+
+</section>
+</body></html>

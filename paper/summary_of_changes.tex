@@ -1,0 +1,123 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\definecolor{rev}{RGB}{90,90,90}
+\newenvironment{comment}{\begin{quote}\color{rev}\itshape}{\end{quote}}
+\pagestyle{plain}
+
+\begin{document}
+
+{\Large\bfseries Summary of Changes Addressing the Reviewers' Comments}\par\vspace{4pt}
+{\large AetherOS: Reboot-Free Python and C with Per-Run Limits on Live Microcontroller Nodes}\par\vspace{2pt}
+Ojas Gupta, Nipun Batra (Indian Institute of Technology Gandhinagar);
+Gautam Gupta, Gulprit Singh (Reliance Industries Limited)\par
+COMSNETS 2027, Demos \& Exhibits track\par
+\vspace{6pt}\hrule\vspace{6pt}
+
+We thank the reviewers for their positive assessment and their two comments. Below
+we quote each comment, state what we changed, and say where the change appears in
+the camera-ready paper. Section, table and figure numbers refer to the camera-ready
+version.
+
+\section*{Comment 1: Different clock and compiler settings across systems}
+\begin{comment}
+The experimental configurations differ substantially. For example: AetherOS uses a
+160 MHz CPU configuration, wasm3 uses 240 MHz. In addition, compiler optimization
+also differs. Authors are encouraged to perform some additional studies.
+\end{comment}
+
+\textbf{Response.} We agree that the settings differ and that this limits the
+comparison with wasm3. We did not rerun the baselines at a common clock before
+the camera-ready deadline. Instead we state each system's settings and bound
+their effect:
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Settings stated per system} (Section~III, \emph{Strategy}). AetherOS
+and native C run at 160\,MHz with ESP-IDF's default \texttt{-Og}. wasm3 runs at
+240\,MHz with its core built at \texttt{-O3}. The stock MicroPython image's clock
+and flags were not recorded, and the paper says so.
+\item \textbf{Bound on the clock's effect} (Section~III, \emph{Strategy}). New
+sentence: compute-bound code gains at most the clock ratio, 1.5 times, from the
+faster clock. wasm3's advantage over AetherOS's MicroPython (5 to 75 times on logic)
+is therefore well beyond what the clock alone explains. We say that we did not
+separate the effect of \texttt{-O3}.
+\item \textbf{Clock marked in Table~II.} The wasm3 column carries a footnote giving
+its 240\,MHz clock.
+\item \textbf{Takeaway worded with the caveat} (\emph{Inference}). It reads ``wasm3,
+at a higher clock, runs logic 5 to 75 times faster''.
+\item \textbf{Listed as future work} (Section~V, \emph{Not yet measured}). Running
+the baselines at one common clock and optimisation level.
+\end{itemize}
+The main claims do not depend on this setting. The update time (0.14\,s against
+48.7\,s for a native rebuild) and fault containment (8 of 8 fault types survived)
+were measured with AetherOS and native C at the same 160\,MHz clock.
+
+\section*{Comment 2: Only four ESP32 devices}
+\begin{comment}
+The evaluation uses only four ESP32 devices. Although sufficient for a small
+demonstration, this does not establish scalability to larger IoT deployments.
+\end{comment}
+
+\textbf{Response.} We extended the evaluation from four boards to ten, and from
+single-hop delivery to a nine-hop relay. This is new work done after review.
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Relay added to AetherWire} (our signed update protocol over ESP-NOW).
+A relay forwards a signed update unchanged with its hop limit lowered, so every
+board checks the original HMAC tag and replay counter. Each fragment goes to the
+next board as acknowledged ESP-NOW unicast with up to three retries. A relay
+forwards first and stores and runs only the newest rule of a burst.
+\item \textbf{Ten-board experiment} (new paragraph \emph{Extended results: ten
+boards, nine hops}, and new Table~IV). Ten ESP32-D0WD-V3 boards were placed in a
+line. Each board accepts frames only from its two neighbours, so a rule reaches the
+far end only through eight relays.
+\item \textbf{Results} (Table~IV). Every push arrived after nine hops, in both
+directions:
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Push & Frames per hop & Delivered & Median (ms)\\
+\midrule
+40\,B rule, first to last board & 1 & 10/10 & 119\\
+800\,B, first to last & 5 & 10/10 & 310\\
+1{,}900\,B, first to last & 10 & 10/10 & 630\\
+40\,B / 900\,B, last to first & 1 / 5 & 20/20 & 119 / 369\\
+50 pushes in 3\,s & 1 & 50/50 & 526\\
+30 pushes, one per 20\,ms & 1 & 30/30 & 820\\
+\bottomrule
+\end{tabular}
+\end{center}
+That is about 13\,ms per hop for one frame, plus about 6\,ms per hop for each
+further frame. Pushes of 400, 1{,}200 and 1{,}600\,B were also delivered 10 of 10.
+\item \textbf{What did not work, reported too.} A first relay, with unacknowledged
+broadcasts and storing before forwarding, delivered 7 to 10 of 10 large pushes over
+five hops and 3 of 50 in a burst. The paper states this, and that the test build
+disables the brownout reset because several boards reset at Wi-Fi start-up on
+shared USB power.
+\item \textbf{Text updated to match.} The abstract now says rules are relayed
+across ten boards. Section~III, \emph{Strategy}, says rule relaying was measured on
+ten boards. The demonstration (Section~IV) now uses the ten-board line, and
+attendees push a rule from the first board to the tenth. The conclusion reports
+that a rule crossed ten boards without loss.
+\item \textbf{Remaining limit stated} (Section~V). Fleets beyond a ten-board line,
+such as meshes with several routes, are not yet measured.
+\item \textbf{Reproducible.} Firmware images, the board table, test scripts and raw
+results are on the \texttt{paper\_demo} branch of
+\url{https://github.com/sustainability-lab/AetherOS}.
+\end{itemize}
+
+\section*{Other camera-ready changes}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item Author names, affiliations and e-mail addresses added; authors grouped by
+institution.
+\item The anonymised repository link replaced by
+\url{https://github.com/sustainability-lab/AetherOS}.
+\item Length kept to four pages of content and one page of references, with no page
+numbers, per the COMSNETS camera-ready instructions. All fonts are embedded.
+\end{itemize}
+
+\end{document}

@@ -454,18 +454,18 @@ changes often and decides in a millisecond. It gives up speed for sub-second
 updates and a node that survives bad code.
 
 \section{The Demonstration}\label{sec:demo}
-We bring two ESP32 boards with an LED and a laptop with the browser IDE and the
-ESP-IDF toolchain. The boards host their own Wi-Fi access point. The screen shows
-the editor, the output pane and the live pin map. In a visit of a few minutes,
-attendees write a threshold rule in Python, C or Aether and watch the LED and pin
-map follow it (Fig.~\ref{fig:booth}). Then they try to break the node with an
-infinite loop, a NULL dereference, a division by zero or a register write. The
-booth firmware uses a 3\,s budget, so a stuck loop ends quickly. Finally, they time
-an edit against a native rebuild and push their rule to the second board over
-\mbox{ESP-NOW} (212\,B against 168\,kB for an image). On a crowded 2.4\,GHz floor,
-counters show lost pushes. Attendees then push again or use USB.
+We bring the ten-board line of Table~\ref{tab:relay}, each board with an LED and
+its own charger, and a laptop with the browser IDE and ESP-IDF. Each board hosts a
+Wi-Fi access point. The screen shows the editor, output and live pin map. In a few
+minutes, attendees write a threshold rule in Python, C or Aether and watch the LED
+and pin map follow it (Fig.~\ref{fig:booth}). Then they try to break the node with
+an infinite loop, a NULL dereference, a division by zero or a register write; a
+3\,s booth budget ends a stuck loop quickly. Finally, they time an edit against a
+native rebuild and push their rule from the first board to the tenth over nine
+\mbox{ESP-NOW} hops (212\,B against 168\,kB for an image). Relay counters show
+retries and lost pushes; attendees then push again or use USB.
 
-\textit{Requirements.} A table, a power strip and a poster easel.
+\textit{Requirements.} A table, a power strip for ten chargers and a poster easel.
 
 \section{Limitations and Future Work}\label{sec:lim}
 \begin{list}{$\bullet$}{\setlength{\leftmargin}{0.9em}\setlength{\labelwidth}{0.6em}\setlength{\labelsep}{0.3em}\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}}
@@ -489,8 +489,7 @@ level, and fleets beyond a ten-board line, such as meshes with several routes.
 \sysname{} lets a deployed microcontroller take new logic in Python, a subset of
 C89 or a small DSL in a fraction of a second. Each run has its own heap, time
 budget and hardware guard. A fleet can be retuned by radio without a toolchain,
-and with per-hop acknowledgements a rule crossed ten boards without loss. Larger
-fleets with several routes are next.
+and with per-hop acknowledgements a rule crossed ten boards without loss.
 
 \begin{thebibliography}{22}
 \bibitem{freertos} R.~Barry, \emph{Mastering the FreeRTOS Real Time Kernel}. Real Time Engineers Ltd., 2016.

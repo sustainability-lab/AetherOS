@@ -7,6 +7,10 @@ Gautam Gupta and Gulprit Singh (Reliance Industries Limited).
 - [`camera_ready.pdf`](camera_ready.pdf): the camera-ready version (4 pages + 1 page of references).
 - [`camera_ready.tex`](camera_ready.tex): its source. Build with `pdflatex camera_ready.tex` (twice);
   `IEEEtran.cls` and the figure crops are in this folder.
+- [`summary_of_changes.pdf`](summary_of_changes.pdf): how the camera-ready version addresses the
+  reviewers' comments (source: `summary_of_changes.tex`).
+- [`slides/slides.pdf`](slides/slides.pdf): the 10-slide presentation of the paper
+  (`slides/slides.html` opens in a browser; it uses the screenshots in this folder).
 
 The *Extended results* paragraph and Table IV (ten boards, nine hops) were measured with the
 relay build on this branch; see [`../demo/README.md`](../demo/README.md) for the setup, the board

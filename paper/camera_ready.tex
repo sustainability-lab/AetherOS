@@ -359,18 +359,16 @@ Measure & Python & C & C & MicroPy. & wasm3$^{c}$ \\
 \quad Control rule, one run & 821  & 745  & 5     & 575  & 11 \\
 \quad GPIO write            & 5.2  & 102  & 0.31  & 1.6  & 1.0 \\[2pt]
 \multicolumn{6}{@{}l}{\emph{Over \mbox{ESP-NOW}, board to board}} \\
-\quad Bytes on air (B)      & 212  & 279  & \emph{180\,170}\rlap{$^{\dagger}$} & -- & -- \\
+\quad Bytes on air (B)      & 212  & 279  & \multicolumn{3}{c}{see Table~\ref{tab:relay}} \\
 \quad Rule runs on 2nd board (s) & 0.29 & 0.30 & -- & -- & -- \\
 \quad Rule runs on 3 boards (s) & 0.13 & 0.14 & -- & -- & -- \\
 \bottomrule
 \end{tabular}\\[3pt]
-\parbox{\columnwidth}{\raggedright\footnotesize Medians of $n{=}20$ (wasm3 loop 19, native C 5, ESP-NOW 10); -- not run. $^{a}$Range 47.2--56.7\,s. $^{b}$5{,}000 additions; native C sums into a \texttt{volatile}. $^{c}$240\,MHz; 2.3\,kB module sent hex-encoded. $^{d}$Two clusters. $^{\dagger}$Computed.}
+\parbox{\columnwidth}{\raggedright\footnotesize Medians of $n{=}20$ (wasm3 loop 19, native C 5, ESP-NOW 10); -- not run. $^{a}$Range 47.2--56.7\,s. $^{b}$5{,}000 additions; native C sums into a \texttt{volatile}. $^{c}$240\,MHz; 2.3\,kB module sent hex-encoded. $^{d}$Two clusters.}
 \end{table}
 
 \textit{Cost.} As mentioned in Table~\ref{tab:sameboard}, a rule change over USB
-took 0.14\,s on \sysname{} (133 to 159\,ms) and 0.11\,s on stock MicroPython.
-Stock's runs formed two clusters, near 60\,ms (6 runs) and 110 to 126\,ms (14
-runs). Both are host-clock times from the first byte sent to the program's output
+took 0.14\,s on \sysname{} (133 to 159\,ms) and 0.11\,s on stock MicroPython. Both are host-clock times from the first byte sent to the program's output
 for the eight-value rule (286\,B of Python, 307\,B with the command). \sysname{}'s
 harness waits at least 95\,ms for a quiet line and paced input, stock's 20\,ms, so
 we do not rank the two. Native C needed 48.7\,s after a threshold constant
@@ -384,35 +382,37 @@ iteration against 0.075\,$\mu$s in native C. Against stock MicroPython,
 3.2 times slower on a GPIO write. The budget checks, the pin-blueprint update,
 the newer version and the different build all add to it, and we did not
 separate them. The runtimes add 144\,KiB (MicroPython) and 59\,KiB (PicoC) of
-flash and 2.4\,KiB of static RAM. A C run borrows 56\,KiB of the 71.1\,KiB free.
+flash and 2.4\,KiB of static RAM.
 
-\textit{Delivery.} A 154\,B Python rule fit in one \mbox{ESP-NOW} frame. With 11\,B of
-file name, a 32\,B trailer (sender, destination, counter and a 16\,B HMAC tag), the
-13\,B header and the checksum, it took 212\,B on air. The C and Aether rules took
-two frames (279 and 232\,B). The native image would need 838 frames
-(180{,}170\,B). We timed each push on the host until the receiver printed its
-output, including the sender's USB acknowledgement (111 to 130\,ms). Of 50
-pushes per run (ten per language, five per larger size), 49 of 50 reached a
-single receiver, and 99 of 100 reached every one of two or three. The rule ran
-132 to 303\,ms after the push, by configuration. One board took about 290\,ms as
-the only receiver but about 136\,ms alongside others, for a reason not yet found. A 1{,}794\,B rule took 10 frames (1{,}992\,B on air) and
-ran 477\,ms after the push to three receivers. A receiver busy with a script kept
-a 6.4 to 6.5\,ms \mbox{ESP-NOW} round trip, as when idle. Over Wi-Fi, a script update
-never took the node offline (a 10\,Hz probe missed none of 52 polls). A reboot
-cut it off for 24.5\,s.
+\textit{Delivery.} A 154\,B Python rule fit in one \mbox{ESP-NOW} frame: with the file
+name, a 32\,B trailer (sender, destination, counter and a 16\,B HMAC tag), the header
+and checksum, 212\,B on air. The C and Aether rules took two frames (279 and 232\,B).
+We timed each push on the host until the receiver printed its output, including the
+sender's USB acknowledgement (111 to 130\,ms). Of 50 pushes per run, 49 reached a
+single receiver, and 99 of 100 reached all of two or three. The rule ran 132 to
+303\,ms after the push; a 1{,}794\,B rule (10 frames) ran after 477\,ms on three
+receivers. On one pair of boards (Table~\ref{tab:relay}), stock MicroPython ran the
+unsigned rule sooner than \sysname{}, which also signs it and stores it and the counter
+in flash. A native node needs a whole image, 775\,kB with the radio stack.
 
 \begin{table}[t]
-\caption{Relaying a Signed Rule Across Ten Boards (Nine Hops)}
+\caption{Changing a Rule by Radio: Every System on Two Boards, and \sysname{} Across Ten Boards (Nine Hops)}
 \label{tab:relay}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3.5pt}
 \renewcommand{\arraystretch}{1.15}
 \begin{tabular}{@{}l r r r@{}}
 \toprule
 Push & Frames per hop & Delivered & Median (ms) \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{First board to last, one push at a time}} \\
+\multicolumn{4}{@{}l}{\emph{Two boards, one hop, every system}} \\
+\quad \sysname{}, 154\,B, signed & 1 & 20/20 & 259 \\
+\quad Stock MicroPython, unsigned & 1 & 20/20 & 78 \\
+\quad wasm3, 2.3\,kB$^{a}$ & 12 & 20/20 & 550 \\
+\quad Native C image$^{b}$ & 3{,}875 & 10/10 & 16{,}164 \\
+\addlinespace[2pt]
+\multicolumn{4}{@{}l}{\emph{\sysname{}, ten boards, first to last}} \\
 \quad 40\,B rule      & 1  & 10/10 & 119 \\
 \quad 800\,B          & 5  & 10/10 & 310 \\
 \quad 1{,}900\,B      & 10 & 10/10 & 630 \\
@@ -425,10 +425,10 @@ Push & Frames per hop & Delivered & Median (ms) \\
 \quad 30 pushes, one per 20\,ms   & 1 & 30/30 & 820 \\
 \bottomrule
 \end{tabular}\\[3pt]
-\parbox{\columnwidth}{\raggedright\footnotesize Host clock, from the push command at the first board to the last board's arrival message, including USB serial at both ends. 400, 1{,}200 and 1{,}600\,B: also 10/10. One-hop round trip: 6.9\,ms.}
+\parbox{\columnwidth}{\raggedright\footnotesize Host clock from the push command at the sender, including USB serial at both ends: on two boards until the receiver prints the rule's output, on ten until the last board's arrival message. $^{a}$After 5.0\,s of compiling. $^{b}$With the radio stack; acknowledged; includes reboot, not the 26\,s rebuild. One-hop round trip: 6.9\,ms.}
 \end{table}
 
-\textit{Extended results: ten boards, nine hops.} After review we added a relay
+\textit{Multi-hop results: ten boards, nine hops.} After review we added a relay
 to AetherWire and tested it on ten ESP32-D0WD-V3 boards in a line, eight on USB
 chargers. Each board accepts frames only from its two neighbours, so a rule reaches
 the far end only through eight relays. A relay forwards the signed update unchanged
@@ -439,9 +439,7 @@ runs only the newest rule of a burst. Every push arrived after nine hops, in bot
 directions (Table~\ref{tab:relay}): about 13\,ms per hop for one frame, plus about
 6\,ms per hop for each further frame. Bursts lost none, though pushes queued at each
 hop. A first version, with unacknowledged broadcasts and storing before forwarding,
-delivered 7 to 10 of 10 large pushes over five hops and 3 of 50 in a burst. This
-build, on the repository's \texttt{paper\_demo} branch, disables the brownout reset,
-as several boards reset at Wi-Fi start-up on shared USB power.
+delivered 7 to 10 of 10 large pushes over five hops and 3 of 50 in a burst. This build disables the brownout reset, as boards reset at Wi-Fi start-up on shared USB power.
 
 \textit{Inference.} Skipping the rebuild, flash and reboot makes \sysname{}'s
 Python updates over 300 times faster and 500 times smaller than native ones.

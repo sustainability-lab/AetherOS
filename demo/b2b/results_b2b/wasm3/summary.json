@@ -1,0 +1,218 @@
+{
+ "system": "wasm3 v0.5.0 + ESP-NOW (b2b)",
+ "tx": "COM29",
+ "rx": "COM8",
+ "rows": [
+  {
+   "module_B": 2285,
+   "usb_line_B": 4578,
+   "compile_ms": 7272.7,
+   "frames": 12,
+   "on_air_B": 2336,
+   "delivered": true,
+   "ms": 537.6,
+   "rx_line": "WDR W3B0r63903 control 0 44"
+  },
+  {
+   "module_B": 2285,
+   "usb_line_B": 4578,
+   "compile_ms": 5091.5,
+   "frames": 12,
+   "on_air_B": 2336,
+   "delivered": true,
+   "ms": 559.4,
+   "rx_line": "WDR W3B1r72349 control 1 7"
+  },
+  {
+   "module_B": 2285,
+   "usb_line_B": 4578,
+   "compile_ms": 7060.9,
+   "frames": 12,
+   "on_air_B": 2336,
+   "delivered": true,
+   "ms": 579.1,
+   "rx_line": "WDR W3B2r78618 control 0 7"
+  },
+  {
+   "module_B": 2285,
+   "usb_line_B": 4578,
+   "compile_ms": 7106.0,
+   "frames": 12,
+   "on_air_B": 2336,
+   "delivered": true,
+   "ms": 562.1,
+   "rx_line": "WDR W3B3r86877 control 1 7"
+  },
+  {
+   "module_B": 2285,
+   "usb_line_B": 4578,
+   "compile_ms": 7185.1,
+   "frames": 12,
+   "on_air_B": 2336,
+   "delivered": true,
+   "ms": 548.7,
+   "rx_line": "WDR W3B4r95163 control 0 7"
+  },
+  {
+   "module_B": 2283,
+   "usb_line_B": 4574,
+   "compile_ms": 4962.1,
+   "frames": 12,
+   "on_air_B": 2334,
+   "delivered": true,
+   "ms": 558.0,
+   "rx_line": "WDR W3B5r3533 control 1 7"
+  },
+  {
+   "module_B": 2283,
+   "usb_line_B": 4574,
+   "compile_ms": 5279.6,
+   "frames": 12,
+   "on_air_B": 2334,
+   "delivered": true,
+   "ms": 548.3,
+   "rx_line": "WDR W3B6r9671 control 0 7"
+  },
+  {
+   "module_B": 2285,
+   "usb_line_B": 4578,
+   "compile_ms": 5110.1,
+   "frames": 12,
+   "on_air_B": 2336,
+   "delivered": true,
+   "ms": 565.6,
+   "rx_line": "WDR W3B7r16133 control 1 7"
+  },
+  {
+   "module_B": 2285,
+   "usb_line_B": 4578,
+   "compile_ms": 5010.5,
+   "frames": 12,
+   "on_air_B": 2336,
+   "delivered": true,
+   "ms": 563.1,
+   "rx_line": "WDR W3B8r22425 control 0 7"
+  },
+  {
+   "module_B": 2285,
+   "usb_line_B": 4578,
+   "compile_ms": 5007.8,
+   "frames": 12,
+   "on_air_B": 2336,
+   "delivered": true,
+   "ms": 531.4,
+   "rx_line": "WDR W3B9r28618 control 1 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 5008.6,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 544.9,
+   "rx_line": "WDR W3B10r34791 control 0 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 5655.7,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 569.4,
+   "rx_line": "WDR W3B11r40978 control 1 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 5739.8,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 543.7,
+   "rx_line": "WDR W3B12r47820 control 0 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 5027.4,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 550.3,
+   "rx_line": "WDR W3B13r54739 control 1 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 4702.9,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 550.0,
+   "rx_line": "WDR W3B14r60950 control 0 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 4562.3,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 546.5,
+   "rx_line": "WDR W3B15r66834 control 1 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 4574.8,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 535.3,
+   "rx_line": "WDR W3B16r72588 control 0 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 4991.8,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 550.8,
+   "rx_line": "WDR W3B17r78340 control 1 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 4597.7,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 544.6,
+   "rx_line": "WDR W3B18r84513 control 0 7"
+  },
+  {
+   "module_B": 2287,
+   "usb_line_B": 4582,
+   "compile_ms": 4536.4,
+   "frames": 12,
+   "on_air_B": 2338,
+   "delivered": true,
+   "ms": 558.4,
+   "rx_line": "WDR W3B19r90294 control 1 7"
+  }
+ ],
+ "summary": {
+  "module_B": 2286.0,
+  "frames": 12,
+  "on_air_B": 2336,
+  "usb_line_B": 4578,
+  "delivered": "20/20",
+  "median_ms": 550.15,
+  "min_ms": 531.4,
+  "max_ms": 579.1,
+  "compile_ms_median": 5018.95
+ }
+}

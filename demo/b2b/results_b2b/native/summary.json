@@ -1,0 +1,209 @@
+{
+ "system": "native C (ESP-IDF) image over ESP-NOW (b2b)",
+ "tx": "COM29",
+ "rx": "COM8",
+ "rows": [
+  {
+   "image": "b",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16183.5,
+   "transfer_end_ms": 15635.5,
+   "reboot_to_rule_ms": 548.0,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2372,
+    "total_ms": 15621,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2372 total_ms=15621 retries=0 resent=0 ok=1"
+  },
+  {
+   "image": "a",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16085.5,
+   "transfer_end_ms": 15538.9,
+   "reboot_to_rule_ms": 546.7,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2336,
+    "total_ms": 15522,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2336 total_ms=15522 retries=0 resent=0 ok=1"
+  },
+  {
+   "image": "b",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16110.8,
+   "transfer_end_ms": 15565.5,
+   "reboot_to_rule_ms": 545.3,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2344,
+    "total_ms": 15552,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2344 total_ms=15552 retries=0 resent=0 ok=1"
+  },
+  {
+   "image": "a",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16242.9,
+   "transfer_end_ms": 15698.9,
+   "reboot_to_rule_ms": 544.0,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2411,
+    "total_ms": 15687,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2411 total_ms=15687 retries=0 resent=0 ok=1"
+  },
+  {
+   "image": "b",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16131.8,
+   "transfer_end_ms": 15588.3,
+   "reboot_to_rule_ms": 543.5,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2334,
+    "total_ms": 15570,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2334 total_ms=15570 retries=0 resent=0 ok=1"
+  },
+  {
+   "image": "a",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16145.2,
+   "transfer_end_ms": 15608.9,
+   "reboot_to_rule_ms": 536.3,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2367,
+    "total_ms": 15593,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2367 total_ms=15593 retries=0 resent=0 ok=1"
+  },
+  {
+   "image": "b",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16114.0,
+   "transfer_end_ms": 15584.1,
+   "reboot_to_rule_ms": 529.9,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2313,
+    "total_ms": 15562,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2313 total_ms=15562 retries=0 resent=0 ok=1"
+  },
+  {
+   "image": "a",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16272.6,
+   "transfer_end_ms": 15726.5,
+   "reboot_to_rule_ms": 546.1,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2437,
+    "total_ms": 15714,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2437 total_ms=15714 retries=0 resent=0 ok=1"
+  },
+  {
+   "image": "b",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16268.4,
+   "transfer_end_ms": 15722.3,
+   "reboot_to_rule_ms": 546.1,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2418,
+    "total_ms": 15706,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2418 total_ms=15706 retries=0 resent=0 ok=1"
+  },
+  {
+   "image": "a",
+   "image_B": 774912,
+   "delivered": true,
+   "ms": 16237.7,
+   "transfer_end_ms": 15691.3,
+   "reboot_to_rule_ms": 546.4,
+   "sender": {
+    "frames": 3875,
+    "bytes": 786537,
+    "image": 774912,
+    "prep_ms": 2407,
+    "total_ms": 15673,
+    "retries": 0,
+    "resent": 0,
+    "ok": 1
+   },
+   "sender_line": "NOTA SENT frames=3875 bytes=786537 image=774912 prep_ms=2407 total_ms=15673 retries=0 resent=0 ok=1"
+  }
+ ],
+ "summary": {
+  "image_B": 774912,
+  "frames": 3875,
+  "on_air_B": 786537,
+  "delivered": "10/10",
+  "median_ms": 16164.35,
+  "min_ms": 16085.5,
+  "max_ms": 16272.6,
+  "reboot_to_rule_ms_median": 545.7,
+  "retries_median": 0.0,
+  "resent_frames_median": 0.0
+ }
+}

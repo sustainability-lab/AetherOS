@@ -61,8 +61,7 @@ td.hi{font-weight:700;color:var(--accent);}
 .step{display:flex;gap:24px;align-items:baseline;}
 .num{font-family:'JetBrains Mono','Courier New',monospace;font-size:32px;font-weight:600;color:var(--accent);min-width:48px;}
 
-section{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;page-break-after:always;margin:0 auto}
-section .foot{position:absolute}</style></head><body>
+section{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;page-break-after:always;margin:0 auto}*{animation:none!important}</style></head><body>
 <section id="cover" class="dark" data-transition="fade">
 <p class="eyebrow">COMSNETS 2027 · Demos &amp; Exhibits</p>
 <h1 style="font-size:80px">AetherOS: Reboot-Free Python and C with Per-Run Limits on Live Microcontroller Nodes</h1>
@@ -142,8 +141,25 @@ section .foot{position:absolute}</style></head><body>
 <tr><td>Control rule, one run (µs)</td><td>821</td><td>745</td><td>5</td><td>575</td><td>11</td></tr>
 <tr><td>Loop iteration (µs)</td><td>12.3</td><td>115</td><td>0.075</td><td>10.7</td><td>1.03</td></tr>
 </table>
-<p class="note">Over ESP-NOW a Python rule is 212 B on air in one frame and runs on other boards 0.13–0.30 s after the push. The price: Python operations run 17–165× slower than native C, and 15–43% slower than stock MicroPython.</p>
+<p class="note">The price: Python operations run 17–165× slower than native C, and 15–43% slower than stock MicroPython. Board-to-board updates for every system are on the next slide.</p>
 <p class="foot">Medians of 20 runs. AetherOS and native C at 160 MHz, -Og; wasm3 at 240 MHz, -O3.</p>
+
+</section>
+<section id="b2b" data-transition="fade">
+<p class="eyebrow">Results · Board to board, every system</p>
+<h2>Changing the rule on a second ESP32 over ESP-NOW</h2>
+<table class="sm">
+<tr><th>System</th><th>Work on the laptop first</th><th>Sent over the radio</th><th>Rule runs on board 2</th><th>Signed</th></tr>
+<tr><td>AetherOS</td><td class="hi">none</td><td class="hi">212 B, 1 frame</td><td class="hi">0.26 s</td><td>yes (HMAC)</td></tr>
+<tr><td>Stock MicroPython</td><td>none</td><td>137 B, 1 frame</td><td>0.08 s</td><td>no</td></tr>
+<tr><td>wasm3</td><td>5.0 s compile</td><td>2,336 B, 12 frames</td><td>0.55 s</td><td>no</td></tr>
+<tr><td>Native C</td><td>26 s rebuild</td><td>786,537 B, 3,875 frames</td><td>16.2 s, with reboot</td><td>no</td></tr>
+</table>
+<div class="grid2" style="margin-top:36px">
+<div class="card"><h3>Native ships the whole image</h3><p>To be updated by radio, a native app must carry the Wi-Fi stack: 775 kB, not the 168 kB USB-only build.</p></div>
+<div class="card"><h3>MicroPython is faster, and does less</h3><p>It sends unsigned and keeps nothing; AetherOS checks the signature and stores the script and replay counter in flash first.</p></div>
+</div>
+<p class="foot">Same two boards; from the command at the sender to the receiver printing the rule’s output. 20 trials (native 10), all delivered.</p>
 
 </section>
 <section id="faults" data-transition="fade">
@@ -168,7 +184,7 @@ section .foot{position:absolute}</style></head><body>
 
 </section>
 <section id="relay" data-transition="fade">
-<p class="eyebrow">Results · Ten boards, nine hops</p>
+<p class="eyebrow">Results · Multi-hop: ten boards, nine hops</p>
 <h2>Ten boards, nine hops: a signed rule relayed without loss</h2>
 <svg class="chain" viewBox="0 0 1664 220" aria-label="Ten boards P0 to P9 in a line. A rule pushed at P0 is forwarded hop by hop to P9; each board hears only its two neighbours.">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#A8441A"/></marker></defs>

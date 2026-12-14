@@ -46,12 +46,33 @@ sentence: compute-bound code gains at most the clock ratio, 1.5 times, from the
 faster clock. wasm3's advantage over AetherOS's MicroPython (5 to 75 times on logic)
 is therefore well beyond what the clock alone explains. We say that we did not
 separate the effect of \texttt{-O3}.
-\item \textbf{Clock marked in Table~II.} The wasm3 column carries a footnote giving
+\item \textbf{Clock marked in Table~III.} The wasm3 column carries a footnote giving
 its 240\,MHz clock.
 \item \textbf{Takeaway worded with the caveat} (\emph{Inference}). It reads ``wasm3,
 at a higher clock, runs logic 5 to 75 times faster''.
 \item \textbf{Listed as future work} (Section~V, \emph{Not yet measured}). Running
 the baselines at one common clock and optimisation level.
+\item \textbf{New study: board-to-board updates for every system} (new first block of
+Table~IV; \emph{Delivery}). The submitted paper measured board-to-board
+delivery for AetherOS only and gave a computed size for native C. We now measured all
+four systems on the same two ESP32 boards, timing from the command at the sending board
+until the receiving board prints the rule's output:
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+System & Sent over ESP-NOW & Rule runs on 2nd board & Delivered\\
+\midrule
+AetherOS (signed) & 212\,B & 0.29\,s (0.26\,s on this pair) & 20/20\\
+Stock MicroPython (\texttt{espnow}, unsigned) & 137\,B & 0.08\,s & 20/20\\
+wasm3 (unsigned) & 2{,}336\,B & 0.55\,s, after 5.0\,s compiling & 20/20\\
+Native C (whole image) & 786{,}537\,B & 16.2\,s, after a 26\,s rebuild & 10/10\\
+\bottomrule
+\end{tabular}
+\end{center}
+A native node has to receive a whole firmware image, and with the radio stack that
+image is 775\,kB, not the 168\,kB of the USB-only build. Stock MicroPython is faster than
+AetherOS here; the paper says so and notes that AetherOS also signs each update and
+stores it and the replay counter in flash before running it.
 \end{itemize}
 The main claims do not depend on this setting. The update time (0.14\,s against
 48.7\,s for a native rebuild) and fault containment (8 of 8 fault types survived)
@@ -71,7 +92,7 @@ A relay forwards a signed update unchanged with its hop limit lowered, so every
 board checks the original HMAC tag and replay counter. Each fragment goes to the
 next board as acknowledged ESP-NOW unicast with up to three retries. A relay
 forwards first and stores and runs only the newest rule of a burst.
-\item \textbf{Ten-board experiment} (new paragraph \emph{Extended results: ten
+\item \textbf{Ten-board experiment} (new paragraph \emph{Multi-hop results: ten
 boards, nine hops}, and new Table~IV). Ten ESP32-D0WD-V3 boards were placed in a
 line. Each board accepts frames only from its two neighbours, so a rule reaches the
 far end only through eight relays.

@@ -9,7 +9,7 @@ Gautam Gupta and Gulprit Singh (Reliance Industries Limited).
   `IEEEtran.cls` and the figure crops are in this folder.
 - [`summary_of_changes.pdf`](summary_of_changes.pdf): how the camera-ready version addresses the
   reviewers' comments (source: `summary_of_changes.tex`).
-- [`slides/slides.pdf`](slides/slides.pdf): the 10-slide presentation of the paper
+- [`slides/slides.pdf`](slides/slides.pdf): the 11-slide presentation of the paper
   (`slides/slides.html` opens in a browser; it uses the screenshots in this folder).
 
 The *Extended results* paragraph and Table IV (ten boards, nine hops) were measured with the

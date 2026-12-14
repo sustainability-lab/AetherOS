@@ -1,0 +1,267 @@
+{
+ "system": "stock MicroPython v1.29.0 espnow",
+ "tx": "COM29",
+ "rx": "COM8",
+ "rows": [
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 77.3
+  },
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 78.5
+  },
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 78.0
+  },
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 79.5
+  },
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 78.9
+  },
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 78.3
+  },
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 77.0
+  },
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 79.3
+  },
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 76.5
+  },
+  {
+   "kind": "rule",
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": true,
+   "ms": 77.5
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 77.1
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 78.4
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 76.4
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 78.3
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 77.4
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 79.1
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 76.4
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 76.8
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 80.3
+  },
+  {
+   "kind": "rule",
+   "source_B": 134,
+   "frames": 1,
+   "on_air_B": 138,
+   "delivered": true,
+   "ms": 80.0
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 392.3
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 407.3
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 390.0
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 392.8
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 392.1
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 407.3
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 403.7
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 409.0
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 408.6
+  },
+  {
+   "kind": "sized1794",
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": true,
+   "ms": 406.1
+  }
+ ],
+ "summary": {
+  "rule": {
+   "source_B": 133,
+   "frames": 1,
+   "on_air_B": 137,
+   "delivered": "20/20",
+   "median_ms": 78.15,
+   "min_ms": 76.4,
+   "max_ms": 80.3
+  },
+  "sized1794": {
+   "source_B": 1794,
+   "frames": 9,
+   "on_air_B": 1830,
+   "delivered": "10/10",
+   "median_ms": 404.9,
+   "min_ms": 390.0,
+   "max_ms": 409.0
+  }
+ }
+}

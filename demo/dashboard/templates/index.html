@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AetherOS · 10-board AetherWire demo</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">Æ</span><div><b>AetherOS</b><small>Live demo · ten ESP32 boards, nine hops</small></div></div>
+  <div class="modes" role="group" aria-label="Mode">
+    <button data-mode="live" id="mode-live">Real boards</button>
+    <button data-mode="sim" id="mode-sim">Simulator</button>
+  </div>
+  <div id="usb" class="usb">scanning…</div>
+  <button id="rescan" class="ghost">Rescan USB</button>
+</header>
+<div id="simbanner" class="banner hidden">Simulator: no hardware. Timings come from a model fitted to the measured ten-board results, not from boards.</div>
+<div id="nobanner" class="banner warn hidden">No chain boards found on USB. Plug in the two end boards (positions 0 and 9), power the others from chargers, then press <b>Rescan USB</b>. Or switch to the simulator.</div>
+
+<section class="chain-card">
+  <div class="chain-head">
+    <div>
+      <h2>The chain</h2>
+      <p class="muted">Each board accepts frames only from its two neighbours, so a rule pushed at P0 reaches P9 only through eight relays. Every relay forwards the signed update unchanged and every board checks the original signature.</p>
+    </div>
+    <div class="readout" id="readout"><span class="big">—</span><span class="muted">push a rule to see it cross the chain</span></div>
+  </div>
+  <svg id="chain" viewBox="0 0 1200 190" aria-label="Ten boards in a line, P0 to P9"></svg>
+  <p class="legend"><span class="dot usb"></span> on this laptop’s USB (we see its console) <span class="dot chg"></span> on a charger (relays only) <span class="note" id="replaynote"></span></p>
+</section>
+
+<main>
+  <section class="panel">
+    <nav id="tabs">
+      <button data-tab="push" class="on">① Push a rule</button>
+      <button data-tab="break">② Try to break it</button>
+      <button data-tab="sizes">③ Size sweep</button>
+      <button data-tab="reverse">④ Reverse</button>
+      <button data-tab="burst">⑤ Burst</button>
+      <button data-tab="gaps">⑥ Burst speed</button>
+      <button data-tab="ping">⑦ Radio ping</button>
+      <button data-tab="wifi">⑧ Wi-Fi</button>
+      <button data-tab="setup">Setup</button>
+      <button data-tab="runs">Saved runs</button>
+    </nav>
+
+    <div class="tab on" id="tab-push">
+      <h3>Push a rule across all ten boards</h3>
+      <p class="muted">Only the rule’s source is sent: a few hundred bytes, against 168 kB for a firmware image. The far board runs it as soon as it arrives, without a reboot.</p>
+      <div class="row">
+        <label>Language <select id="push-lang"><option value="python">Python</option><option value="c">C (C89 subset)</option><option value="aether">Aether DSL</option></select></label>
+        <label>Direction <select id="push-dir"><option value="forward">P0 → P9</option><option value="reverse">P9 → P0</option></select></label>
+        <label>Example <select id="push-preset"></select></label>
+      </div>
+      <textarea id="push-code" spellcheck="false" rows="8"></textarea>
+      <div class="row"><button class="go" data-run="push">Push rule ▶</button><span class="muted" id="push-size"></span></div>
+      <div class="result" id="push-result"></div>
+    </div>
+
+    <div class="tab" id="tab-break">
+      <h3>Try to break the node</h3>
+      <p class="muted">Each run gets its own heap, a time budget, a stack limit and a pointer guard. A bad program ends with an error; the node keeps running. After every run we ask the board for its free memory to show it is still alive.</p>
+      <div class="row">
+        <label>Board <select id="break-port"></select></label>
+        <label>Language <select id="break-lang"><option value="python">Python</option><option value="c">C (C89 subset)</option><option value="aether">Aether DSL</option></select></label>
+      </div>
+      <div class="chips" id="break-presets"></div>
+      <textarea id="break-code" spellcheck="false" rows="6"></textarea>
+      <div class="row"><button class="go" data-run="run_local">Run on the board ▶</button><span class="timer hidden" id="break-timer"></span></div>
+      <div class="result" id="break-result"></div>
+    </div>
+
+    <div class="tab" id="tab-sizes">
+      <h3>How long does a push take across nine hops?</h3>
+      <p class="muted">Pushes of growing size from P0 to P9. Bigger rules need more 200-byte frames per hop. Dashed line: what we measured for the paper (Table IV).</p>
+      <div class="row">
+        <span class="checks" id="sizes-list"></span>
+        <label>Repeats <input id="sizes-reps" type="number" min="1" max="30" value="5"></label>
+        <button class="go" data-run="sizes">Run ▶</button>
+      </div>
+      <div class="chart" id="chart-sizes"></div>
+      <table class="tbl" id="tbl-sizes"></table>
+    </div>
+
+    <div class="tab" id="tab-reverse">
+      <h3>The other way: P9 → P0</h3>
+      <p class="muted">The chain is symmetric: the same relays carry pushes back.</p>
+      <div class="row">
+        <span class="checks" id="reverse-list"></span>
+        <label>Repeats <input id="reverse-reps" type="number" min="1" max="30" value="5"></label>
+        <button class="go" data-run="reverse">Run ▶</button>
+      </div>
+      <div class="chart" id="chart-reverse"></div>
+      <table class="tbl" id="tbl-reverse"></table>
+    </div>
+
+    <div class="tab" id="tab-burst">
+      <h3>A burst of pushes</h3>
+      <p class="muted">Many pushes back to back. Each hop acknowledges every frame and retries up to three times; pushes queue at each relay instead of being lost.</p>
+      <div class="row">
+        <label>Pushes <input id="burst-count" type="number" min="5" max="100" value="50"></label>
+        <label>Gap (ms) <input id="burst-gap" type="number" min="10" max="1000" value="60"></label>
+        <button class="go" data-run="burst">Run ▶</button>
+        <span class="counter" id="burst-counter"></span>
+      </div>
+      <div class="chart" id="chart-burst"></div>
+      <table class="tbl" id="tbl-burst"></table>
+    </div>
+
+    <div class="tab" id="tab-gaps">
+      <h3>Burst speed: how fast can you push?</h3>
+      <p class="muted">Thirty pushes at each gap. Shorter gaps mean longer queues at each relay, so each push takes longer; none should be lost.</p>
+      <div class="row">
+        <span class="checks" id="gaps-list"></span>
+        <label>Pushes per gap <input id="gaps-count" type="number" min="5" max="60" value="30"></label>
+        <button class="go" data-run="gaps">Run ▶</button>
+      </div>
+      <div class="chart" id="chart-gaps"></div>
+      <table class="tbl" id="tbl-gaps"></table>
+    </div>
+
+    <div class="tab" id="tab-ping">
+      <h3>One-hop radio round trip</h3>
+      <p class="muted">ESP-NOW echo from each end board to its neighbour: the cost of a single hop.</p>
+      <div class="row">
+        <label>Pings <input id="ping-count" type="number" min="10" max="500" value="100"></label>
+        <button class="go" data-run="ping">Run ▶</button>
+      </div>
+      <table class="tbl" id="tbl-ping"></table>
+    </div>
+
+    <div class="tab" id="tab-wifi">
+      <h3>Board-to-board Wi-Fi</h3>
+      <p class="muted">Every board runs its own access point, AetherOS_P&lt;k&gt; at 192.168.(10+k).1. The tester board on USB joins each target’s network and times its HTTP API: ping, a 4 KB upload, and how fast it serves again after a reboot.</p>
+      <div class="row">
+        <label>Tester <select id="wifi-tester"></select></label>
+        <span class="checks" id="wifi-targets"></span>
+      </div>
+      <div class="row">
+        <label>Trials <input id="wifi-trials" type="number" min="1" max="20" value="5"></label>
+        <label>Reboots <input id="wifi-reboots" type="number" min="0" max="5" value="1"></label>
+        <button class="go" data-run="wifi">Run ▶</button>
+      </div>
+      <pre class="mini" id="wifi-lines"></pre>
+      <table class="tbl" id="tbl-wifi"></table>
+    </div>
+
+    <div class="tab" id="tab-setup">
+      <h3>Boards on USB</h3>
+      <table class="tbl" id="tbl-boards"></table>
+      <h3>Flash the demo firmware</h3>
+      <p class="muted">Runs <code>demo/flash_chain.py</code>: reads each plugged-in board’s MAC, flashes it if it is in <code>chain.json</code> and writes its chain position. Plug boards in one or two at a time. The dashboard releases the USB ports while it runs.</p>
+      <div class="row">
+        <span class="checks" id="flash-list"></span>
+      </div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="flash-config"> only write chain settings (no flashing)</label>
+        <button class="go" id="flash-go">Flash ▶</button>
+      </div>
+      <pre class="mini" id="flash-log"></pre>
+      <h3>Things to know</h3>
+      <ul class="muted">
+        <li>One unpowered board cuts the chain: it is a line, not a mesh. The board before the gap shows <code>tx_fail</code> rising in its counters.</li>
+        <li>Boards remember the highest message counter seen from each origin. If you erase and reflash one end but not the others, its pushes are dropped as replays until its counter passes the old value.</li>
+        <li>The test firmware disables the brownout reset; give every board its own charger rather than a shared USB hub.</li>
+      </ul>
+    </div>
+
+    <div class="tab" id="tab-runs">
+      <h3>Saved runs</h3>
+      <p class="muted">Every finished experiment is saved as JSON in <code>demo/dashboard/results/</code>.</p>
+      <table class="tbl" id="tbl-runs"></table>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="status" id="status"><span class="idle">Ready</span><button id="stop" class="ghost hidden">Stop</button></div>
+    <div class="cardlet">
+      <div class="cl-head"><h3>Relay counters</h3><button class="ghost small" data-run="counters">Refresh</button></div>
+      <table class="tbl small" id="tbl-counters"></table>
+    </div>
+    <div class="cardlet console">
+      <div class="cl-head">
+        <h3>Console</h3>
+        <select id="con-filter"><option value="">all boards</option></select>
+        <label class="chk"><input type="checkbox" id="con-noise" checked> hide telemetry</label>
+      </div>
+      <div id="log"></div>
+      <form id="con-form"><select id="con-port"></select><input id="con-cmd" placeholder="console command, e.g. chain" autocomplete="off"><button class="ghost small">Send</button></form>
+    </div>
+  </aside>
+</main>
+<footer>AetherOS · COMSNETS 2027 demo · times are measured on this laptop from the push command to the far board’s arrival message, USB serial included · github.com/sustainability-lab/AetherOS</footer>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

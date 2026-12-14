@@ -12,8 +12,9 @@ Gautam Gupta and Gulprit Singh (Reliance Industries Limited).
 - [`slides/slides.pdf`](slides/slides.pdf): the 11-slide presentation of the paper
   (`slides/slides.html` opens in a browser; it uses the screenshots in this folder).
 
-The *Extended results* paragraph and Table IV (ten boards, nine hops) were measured with the
-relay build on this branch; see [`../demo/README.md`](../demo/README.md) for the setup, the board
-list and the raw results. All other numbers were measured with the firmware on `main`.
+Table IV and the *Multi-hop results* paragraph were measured with the relay build on this
+branch: the ten-board rows as in [`../demo/README.md`](../demo/README.md), and the first block
+(every system on two boards) as in [`../demo/b2b/README.md`](../demo/b2b/README.md). All other
+numbers were measured with the firmware on `main`.
 
 This is the accepted version. The published version will appear in IEEE Xplore.
